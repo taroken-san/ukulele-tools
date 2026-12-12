@@ -1,0 +1,383 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ギター指板 · スケール</title>
+<link rel="icon" type="image/svg+xml" href="./icon.svg">
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="ギター指板">
+<meta name="theme-color" content="#153f37">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f7f6f2;color:#242923;font:16px/1.6 system-ui,-apple-system,sans-serif}main{max-width:1320px;margin:auto;padding:32px 24px}header{margin-bottom:26px}.eyebrow{font-size:12px;letter-spacing:.15em;color:#657063}h1{font-size:28px;line-height:1.4;margin:6px 0}p{margin:6px 0;color:#647061}.controls{display:flex;flex-wrap:wrap;gap:14px 20px;padding:20px;background:white;border:1px solid #dce0d7;border-radius:14px}label{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:650;color:#55604f}select{font:inherit;font-size:16px;color:#242923;background:#fafbf8;border:1px solid #c5cdbf;border-radius:7px;padding:10px 32px 10px 12px;min-height:46px;min-width:135px}select:focus-visible{outline:3px solid #89b1df;outline-offset:2px}.summary{display:flex;align-items:baseline;flex-wrap:wrap;gap:8px 22px;margin:24px 0 12px}.summary strong{font-size:21px}.notes{letter-spacing:.06em}.board-wrap{background:#fff;border:1px solid #dce0d7;border-radius:14px;padding:8px;overflow-x:auto;overscroll-behavior-x:contain}.board-wrap:focus-visible{outline:3px solid #89b1df}.board{display:block;width:100%;min-width:1030px;height:auto}.legend{display:flex;flex-wrap:wrap;gap:10px 22px;font-size:14px;margin-top:16px}.legend span{display:flex;align-items:center;gap:8px}.dot{width:16px;height:16px;border-radius:50%;display:inline-block;border:1px solid #555}.root{background:#d94642}.third{background:#f3a437}.fifth{background:#58a76b}.other{background:white}.hint{font-size:13px;margin-top:15px}.mobile-hint{display:none}footer{font-size:12px;color:#75806f;margin-top:26px}svg text{font-family:system-ui,-apple-system,sans-serif}@media(max-width:700px){main{padding:20px 14px}h1{font-size:23px}.controls{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:14px}select{width:100%;min-width:0;padding-right:20px}.summary{margin-top:20px}.summary strong{font-size:19px}.mobile-hint{display:block}.board-wrap{padding:0}.legend{gap:8px 16px;font-size:13px}}@media print{body{background:white}.controls,.mobile-hint,footer{display:none}main{padding:0}.board-wrap{overflow:visible;border:0}.board{min-width:0}.hint{display:none}}
+
+.chords{margin-top:28px;padding:22px;background:white;border:1px solid #dce0d7;border-radius:14px}.chords h2{margin:0;font-size:22px}.chord-controls{display:flex;flex-wrap:wrap;gap:14px 20px;margin:16px 0}.chord-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;padding:0;list-style:none}.chord-card{border:1px solid #dce0d7;border-radius:10px;padding:14px 10px;background:#fafbf8;min-width:0}.chord-degree{color:#657063;font-size:13px}.chord-name{font-size:19px;font-weight:700;display:block;overflow-wrap:anywhere}.chord-tones{font-size:13px;color:#55604f;display:block;margin-top:7px;overflow-wrap:anywhere}#chord-title{font-weight:650;color:#242923}@media(max-width:1000px){.chord-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}@media(max-width:700px){.chords{padding:14px}.chords h2{font-size:20px}.chord-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.chord-controls{flex-direction:column}.chord-controls>label{width:100%}}
+.scale-explanation{margin:0 0 14px;padding:10px 14px;border-left:3px solid #8b9d81;background:#eef1e9;border-radius:4px;font-size:14px}.scale-explanation p{margin:0;color:#445140}.scale-explanation summary{cursor:pointer;color:#55604f;margin-top:4px;font-size:13px}.scale-explanation .related-notes{margin-top:6px;font-size:13px}.chord-relation{font-size:13px;margin:8px 0;color:#55604f}
+.caged{border:1px solid #dce0d7;border-radius:12px;padding:12px 15px;margin:0 0 12px;background:#fff}.caged strong{font-size:16px}.caged-intro{font-size:14px;margin:3px 0 8px}.caged-buttons{display:flex;flex-wrap:wrap;gap:6px}.caged-buttons button{font:inherit;font-size:14px;min-height:44px;min-width:48px;padding:5px 10px;border:1px solid #c5cdbf;border-radius:7px;background:#fafbf8;color:#33423c;cursor:pointer}.caged-buttons button[aria-pressed="true"]{background:#285e55;border-color:#285e55;color:white}.caged-buttons button:focus-visible{outline:3px solid #89b1df;outline-offset:2px}.caged-buttons button:disabled{opacity:.55;cursor:default}.caged-info{color:#334b44;font-size:14px;margin:7px 0 0}.caged-info strong{font-size:inherit}.caged-info[hidden]{display:none}@media(max-width:700px){.caged{padding:10px 11px}.caged-buttons button{flex:0 1 auto;min-width:41px;padding-inline:7px}}
+.legend [hidden]{display:none!important}
+.solfege-reference{margin:14px 0 0;padding:12px 15px;border:1px solid #dce0d7;border-radius:12px;background:white}
+.solfege-reference summary{cursor:pointer;font-weight:650;color:#33423c}
+.solfege-reference p{font-size:14px;margin:8px 0}
+.solfege-reference table{border-collapse:collapse;width:100%;max-width:610px;font-size:14px}
+.solfege-reference th,.solfege-reference td{padding:5px 7px;border-bottom:1px solid #e4e8df;text-align:left}
+.solfege-reference thead{background:#eef1e9}
+.solfege-notes{display:flex;flex-wrap:wrap;gap:5px 10px;letter-spacing:normal}
+.solfege-chip{white-space:nowrap;padding:1px 7px;border-radius:6px;background:#eef1e9;color:#33423c;font-size:14px}
+.solfege-chip.is-focus{background:#e2eee9;border:1px solid #9fbfb1;color:#23483f}
+@media(max-width:400px){.controls{grid-template-columns:repeat(2,minmax(0,1fr))}.solfege-reference{padding-inline:9px}.solfege-reference th,.solfege-reference td{padding-inline:4px}}
+[hidden]{display:none!important}
+.penta-study{background:#fff;border:1px solid #dce0d7;border-radius:14px;padding:16px;margin-bottom:12px}
+.penta-study h2{font-size:19px;margin:0}.penta-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px}
+.penta-tabs button,.penta-options button{font:inherit;font-size:14px;min-height:44px;background:#fafbf8;border:1px solid #c5cdbf;border-radius:7px;padding:4px 11px;color:#33423c;cursor:pointer}
+.penta-tabs button[aria-pressed="true"]{background:#285e55;color:#fff;border-color:#285e55}
+.penta-tabs button:focus-visible,.penta-options button:focus-visible{outline:3px solid #89b1df;outline-offset:2px}
+.penta-controls{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.penta-controls label{font-size:14px}.penta-controls select{max-width:100%}.penta-frame-control{flex-direction:row;align-items:center;gap:7px;min-height:44px;padding:2px 10px;border:1px solid #c5cdbf;border-radius:7px;background:#fafbf8;font-size:14px;cursor:pointer}.penta-frame-control input{accent-color:#205d9e;width:17px;height:17px;margin:0}
+.penta-study p{font-size:14px;color:#445140;margin:5px 0}.penta-options{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 12px}
+.penta-root{font-weight:650;color:#16559b}
+@media(max-width:450px){.penta-study{padding:12px 9px}.penta-tabs button,.penta-options button{padding-inline:7px}}
+</style>
+<main><header><div class="eyebrow">FRETBOARD STUDY</div><h1>ギター指板 · スケール</h1><p>キーとスケールを選んで、音の位置を見てみよう。</p></header>
+<section class="controls" aria-label="指板の表示設定">
+<label>キー<select id="key"><option>C</option><option value="Db">D♭</option><option>D</option><option value="Eb">E♭</option><option>E</option><option>F</option><option value="F#">F♯</option><option>G</option><option value="Ab">A♭</option><option>A</option><option value="Bb">B♭</option><option>B</option></select></label>
+<label>スケール<select id="scale"><option value="major">メジャー</option><option value="minor">ナチュラルマイナー</option><option value="harmonic">ハーモニックマイナー</option><option value="melodic">メロディックマイナー</option><option value="dorian">ドリアン</option><option value="mixolydian">ミクソリディアン</option><option value="majorPent">メジャー・ペンタトニック</option><option value="minorPent">マイナー・ペンタトニック</option><option value="blues">ブルース（マイナー）</option></select></label>
+<label>音の表記<select id="labels"><option value="degrees" selected>度数＋音名</option><option value="names">音名</option><option value="name-solfege">音名＋ソルフェージュ</option><option value="solfege">度数＋ソルフェージュ</option></select></label>
+<label>表示する音<select id="filter"><option value="all">スケールの全音</option><option value="triad">トライアド（ルート・3度・5度）</option><optgroup label="7th・テンション">
+<option value="triad-b7">トライアド＋7th（♭7）</option>
+<option value="triad-M7">トライアド＋M7（長7度）</option>
+<option value="triad-9">トライアド＋9th</option>
+<option value="triad-11">トライアド＋11th</option>
+<option value="triad-13">トライアド＋13th</option>
+<option value="triad-natural">トライアド＋9・11・13</option>
+<option value="triad-all-tensions">トライアド＋テンション全部（変化音も）</option>
+</optgroup><option value="root-fifth">ルート＋5度</option><option value="root">ルートだけ</option></select></label>
+</section>
+<div class="summary" aria-live="polite"><strong id="title"></strong><span class="notes" id="notes"></span></div>
+<p class="hint" id="extension-hint" hidden>トライアドに選んだ音だけを足します。選択中のスケールにない音も表示できます。</p>
+<aside class="scale-explanation" aria-label="選択中の指板スケールの解説"><p id="scale-explanation" aria-live="polite"></p><details><summary id="scale-details-heading">同じ7音と中心音の違い</summary><p class="related-notes" id="related-notes"></p><p class="related-notes" id="scale-details-note">中心音は、メロディーや伴奏が「ここに落ち着く」と感じさせる音。弾き始める音を変えるだけではなく、どの音を中心に感じるかで、同じ7音でも響きやコードの働きが変わります。</p></details></aside>
+<section id="penta-study" class="penta-study" aria-labelledby="penta-heading" hidden>
+<h2 id="penta-heading">ペンタ練習</h2>
+<div class="penta-tabs" role="group" aria-label="練習範囲">
+<button type="button" data-penta="main" aria-pressed="true">5ブロック</button>
+<button type="button" data-penta="six" aria-pressed="false">3弦ずつ6音</button>
+<button type="button" data-penta="bridge" aria-pressed="false">横につなぐ</button>
+</div>
+<div class="penta-controls">
+<label id="penta-block-label">ブロック<select id="penta-block"></select></label>
+<label id="penta-strings-label" hidden>弦の範囲<select id="penta-strings"><option value="0">6〜4弦</option><option value="1">5〜3弦</option><option value="2">4〜2弦</option><option value="3">3〜1弦</option></select></label>
+<label id="penta-pair-label" hidden>つなぐ範囲<select id="penta-pair"></select></label>
+</div>
+<p id="penta-tip" aria-live="polite"></p>
+
+</section>
+<div id="penta-options" class="penta-options" hidden>
+<label class="penta-frame-control"><input id="penta-frame" type="checkbox" checked> 練習枠を表示</label>
+<button id="penta-caged" type="button" aria-pressed="false">CAGEDを開く</button>
+</div>
+<section id="caged-section" class="caged" aria-labelledby="caged-heading">
+<strong id="caged-heading">CAGED｜同じキーのコードを5つの型で</strong>
+<p class="caged-intro">C・A・G・E・Dは元になるコードの型。選んだスケールに合わせて、同じキーのメジャー／マイナーの3和音を重ねます。</p>
+<div class="caged-buttons" id="caged-buttons" role="group" aria-label="CAGEDで重ねるコードの型">
+<button type="button" data-shape="off" aria-pressed="true">なし</button>
+<button type="button" data-shape="C" aria-pressed="false">C型</button>
+<button type="button" data-shape="A" aria-pressed="false">A型</button>
+<button type="button" data-shape="G" aria-pressed="false">G型</button>
+<button type="button" data-shape="E" aria-pressed="false">E型</button>
+<button type="button" data-shape="D" aria-pressed="false">D型</button>
+</div>
+<p id="caged-info" class="caged-info" aria-live="polite" hidden></p>
+</section>
+<div id="full-fretboard"><p class="hint mobile-hint">指板は左右にスクロールできます →</p>
+<div class="board-wrap" tabindex="0" role="region" aria-label="ギター指板。横にスクロールできます"><svg class="board" id="board" viewBox="0 0 1240 440" role="img"></svg></div>
+<div class="legend"><span><i id="root-dot" class="dot root"></i>1（ルート）</span><span><i class="dot third"></i><b id="third-label">3</b></span><span><i class="dot fifth"></i>5</span><span id="blue-legend" hidden><i class="dot" style="background:#8950b4"></i>♭5（ブルーノート）</span><span id="extension-legend" hidden><i class="dot" style="background:#346079"></i><b id="extension-label"></b></span><span id="other-legend"><i class="dot other"></i>その他のスケール音</span></div>
+<p class="hint">上が1弦、下が6弦。標準チューニング E–A–D–G–B–E。0は開放弦です。<br>指板内の灰色の点はポジションマーク。12フレットは2つの点で示しています。</p>
+</div>
+<details class="solfege-reference">
+<summary>バークリー式 12音ソルフェージュ一覧</summary>
+<p>移動ドなので、どのキーでも主音（1度）が Do。母音は原則として ♯ が i、♭ が e。♭2 の Ra は例外です。</p>
+<table aria-label="度数別のソルフェージュ">
+<thead><tr><th scope="col">度数</th><th scope="col">基本</th><th scope="col">♯（上行形）</th><th scope="col">♭（下行形）</th></tr></thead>
+<tbody id="solfege-table"></tbody>
+</table>
+<p><strong>まず覚えるなら：♭3＝Me、♭6＝Le、♭7＝Te。</strong> ナチュラルマイナーなら3つまとめて確認できます。</p>
+<p>同じ高さでも、度数表記によって読み分けます。ブルースの ♭5 は Se、♯4 なら Fi。</p>
+</details>
+<section class="chords" aria-labelledby="chords-heading"><h2 id="chords-heading">ダイアトニックコード</h2><p class="hint">上の「キー」に連動。コードの調性は指板のスケールとは独立して選べます。</p><div class="chord-controls"><label>コードの調性<select id="chord-mode"><option value="major">メジャー</option><option value="minor">ナチュラルマイナー</option></select></label><label>コードの種類<select id="chord-size"><option value="3">3和音（トライアド）</option><option value="4">4和音（セブンス）</option></select></label></div><div aria-live="polite"><p id="chord-title"></p><p class="chord-relation" id="chord-relation"></p><ol class="chord-grid" id="chord-list"></ol></div><p class="hint">各カードは度数・コード名・構成音。dim＝減3和音、m7b5＝半減7の和音。<br>ナチュラルマイナーは自然短音階の7音を使用します（ハーモニック／メロディックマイナーとは異なります）。</p></section>
+<footer>スケール・CAGED · 0〜15フレット</footer></main>
+<script>
+const KEY_PC={C:0,Db:1,D:2,Eb:3,E:4,F:5,'F#':6,G:7,Ab:8,A:9,Bb:10,B:11};
+const LETTERS=['C','D','E','F','G','A','B'], NATURAL={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+const SCALES={major:{name:'メジャー',intervals:[0,2,4,5,7,9,11],degrees:['1','2','3','4','5','6','7']},minor:{name:'ナチュラルマイナー',intervals:[0,2,3,5,7,8,10],degrees:['1','2','♭3','4','5','♭6','♭7']},harmonic:{name:'ハーモニックマイナー',intervals:[0,2,3,5,7,8,11],degrees:['1','2','♭3','4','5','♭6','7']},melodic:{name:'メロディックマイナー',intervals:[0,2,3,5,7,9,11],degrees:['1','2','♭3','4','5','6','7']},dorian:{name:'ドリアン',intervals:[0,2,3,5,7,9,10],degrees:['1','2','♭3','4','5','6','♭7']},
+ mixolydian:{name:'ミクソリディアン',intervals:[0,2,4,5,7,9,10],degrees:['1','2','3','4','5','6','♭7']},
+ majorPent:{name:'メジャー・ペンタトニック',intervals:[0,2,4,7,9],degrees:['1','2','3','5','6']},
+ minorPent:{name:'マイナー・ペンタトニック',intervals:[0,3,5,7,10],degrees:['1','♭3','4','5','♭7']},
+ blues:{name:'ブルース（マイナー）',intervals:[0,3,5,6,7,10],degrees:['1','♭3','4','♭5','5','♭7']}
+};
+const SOLFEGE={
+ '1':['Do','ド'],'2':['Re','レ'],'3':['Mi','ミ'],'4':['Fa','ファ'],'5':['Sol','ソ'],'6':['La','ラ'],'7':['Ti','ティ'],
+ '♯1':['Di','ディ'],'♯2':['Ri','リ'],'♯4':['Fi','フィ'],'♯5':['Si','シ'],'♯6':['Li','リ'],
+ '♭2':['Ra','ラ'],'♭3':['Me','メ'],'♭5':['Se','セ'],'♭6':['Le','レ'],'♭7':['Te','テ']
+};
+function solfegeLabel(degree){const simple=({'♭9':'♭2','9':'2','♯9':'♯2','11':'4','♯11':'♯4','♭13':'♭6','13':'6'})[degree]??degree;return SOLFEGE[simple]?.[0]??'—';}
+function renderSolfegeTable(){
+ const table=document.querySelector('#solfege-table');
+ if(!table)return;
+ table.innerHTML=Array.from({length:7},(_,i)=>{
+  const degree=String(i+1);
+  return '<tr><th scope="row">'+degree+'</th>'+[degree,'♯'+degree,'♭'+degree].map(d=>{
+   const syllable=SOLFEGE[d];
+   return '<td>'+(syllable?'<strong>'+syllable[0]+'</strong>（'+syllable[1]+'）':'—')+'</td>';
+  }).join('')+'</tr>';
+ }).join('');
+}
+const majorTriad=type=>SCALES[type].degrees.includes('3');
+const TUNING=[4,11,7,2,9,4], COLORS={root:'#d94642',third:'#f3a437',fifth:'#58a76b',other:'#ffffff',blue:'#8950b4',extension:'#346079'};
+function spell(key,pc,index){const letter=LETTERS[(LETTERS.indexOf(key[0])+index)%7];let d=(pc-NATURAL[letter]+12)%12;if(d>6)d-=12;return letter+(d>0?'♯'.repeat(d):'♭'.repeat(-d));}
+function scaleNotes(key,type){return SCALES[type].intervals.map((n,i)=>{const pc=(KEY_PC[key]+n)%12;const degree=SCALES[type].degrees[i],nDegree=Number(degree.slice(-1));return {pc,name:spell(key,pc,nDegree-1),degree,role:degree==='♭5'?'blue':nDegree===1?'root':nDegree===3?'third':nDegree===5?'fifth':'other'};});}
+const TRIAD_EXTENSIONS={
+ 'triad-b7':{semitones:10,degree:'♭7',step:6,label:'7th（♭7）'},
+ 'triad-M7':{semitones:11,degree:'7',step:6,label:'M7（長7度）'},
+ 'triad-9':{semitones:2,degree:'9',step:1,label:'9th'},
+ 'triad-11':{semitones:5,degree:'11',step:3,label:'11th'},
+ 'triad-13':{semitones:9,degree:'13',step:5,label:'13th'}
+};
+const ALL_TENSIONS=[
+ {semitones:1,degree:'♭9',step:1},
+ TRIAD_EXTENSIONS['triad-9'],
+ {semitones:3,degree:'♯9',step:1},
+ TRIAD_EXTENSIONS['triad-11'],
+ {semitones:6,degree:'♯11',step:3},
+ {semitones:8,degree:'♭13',step:5},
+ TRIAD_EXTENSIONS['triad-13']
+];
+const EXTENSION_MODES={
+ ...Object.fromEntries(Object.entries(TRIAD_EXTENSIONS).map(([mode,extra])=>[mode,{label:extra.label,tones:[extra]}])),
+ 'triad-natural':{label:'9・11・13',tones:['triad-9','triad-11','triad-13'].map(mode=>TRIAD_EXTENSIONS[mode])},
+ 'triad-all-tensions':{label:'テンション全部',tones:ALL_TENSIONS}
+};
+function selectedNotes(key,type,filter,scale=scaleNotes(key,type)){
+ const extra=EXTENSION_MODES[filter];
+ const triad=()=>scale.filter(n=>['root','third','fifth'].includes(n.role));
+ if(extra){
+  return [...triad(),...extra.tones.map(t=>{
+   const pc=(KEY_PC[key]+t.semitones)%12;
+   return {pc,name:spell(key,pc,t.step),degree:t.degree,role:'extension'};
+  })];
+ }
+ if(filter==='all')return scale;
+ if(filter==='root')return scale.filter(n=>n.role==='root');
+ if(filter==='root-fifth')return scale.filter(n=>n.role==='root'||n.role==='fifth');
+ return triad();
+}
+function getNotes(key,type,filter){
+ const byPC=new Map();
+ for(const n of selectedNotes(key,type,filter)){
+  const group=byPC.get(n.pc)??[];
+  group.push(n);
+  byPC.set(n.pc,group);
+ }
+ return TUNING.flatMap((open,s)=>Array.from({length:16},(_,f)=>{
+  const group=byPC.get((open+f)%12);
+  if(!group)return null;
+  const [n,...aliases]=group;
+  return {...n,string:s+1,fret:f,...(aliases.length?{aliases}:{})};
+ })).filter(Boolean);
+}
+function relatedScale(key,type){
+ const pc=KEY_PC[key], display=key.replace('b','♭').replace('#','♯');
+ const offset=type==='dorian'?-2:type==='minor'?3:2;
+ const letterOffset=type==='dorian'?6:type==='minor'?2:1;
+ const relatedPc=(pc+offset+12)%12, root=spell(key,relatedPc,letterOffset);
+ const relatedType=type==='major'?'dorian':'major';
+ const intervals=SCALES[type].intervals;
+ return {root,relatedPc,relatedType,currentNotes:intervals.map((n,i)=>spell(key,(pc+n)%12,i)),relatedNotes:SCALES[relatedType].intervals.map((n,i)=>spell(root,(relatedPc+n)%12,i)),display};
+}
+function renderExplanation(key,type){
+ const heading=document.querySelector('#scale-details-heading'),note=document.querySelector('#scale-details-note');
+ const explanation=document.querySelector('#scale-explanation'),related=document.querySelector('#related-notes');
+ const compare={
+  majorPent:{base:'major',description:'メジャーから4度と7度を除いた5音。CAGEDの3和音を目印にフレーズを作れます。',hint:'メジャーの音を間引いているので、全音を弾かず短いフレーズから試せます。'},
+  minorPent:{base:'minor',description:'ナチュラルマイナーから2度と♭6を除いた5音。ブルースではまずこの5音を土台に。',hint:'次に「ブルース（マイナー）」へ切り替えると、同じ位置に紫の♭5が1音増えます。'},
+  blues:{base:'minorPent',description:'マイナー・ペンタに♭5を1音足した6音。指板の紫がブルーノートです。',hint:'4度 → ♭5 → 5度、と通過して響きを比べてみましょう。AならD → E♭ → Eです。'},
+  mixolydian:{base:'major',description:'メジャーの7度を半音下げたスケール。CならB → B♭。C7などのドミナント7thで試せます。',hint:'C7の構成音はC・E・G・B♭。CAGEDの輪はルート・長3度・5度の3和音。♭7は指板で確認できます。'}
+ }[type];
+ if(compare){
+  const names=t=>scaleNotes(key,t).map(n=>n.name).join(' · ');
+  explanation.textContent=compare.description;
+  heading.textContent='同じキーの'+SCALES[compare.base].name+'と比べる';
+  related.textContent=SCALES[type].name+'：'+names(type)+' ／ '+SCALES[compare.base].name+'：'+names(compare.base);
+  note.textContent=compare.hint;
+  return;
+ }
+ if(type==='harmonic'||type==='melodic'){
+  const harmonic=type==='harmonic';
+  explanation.textContent=harmonic?'ナチュラルマイナーより7度を半音上げます（♭7 → 7）。':'ナチュラルマイナーより6度と7度を半音上げます（♭6・♭7 → 6・7）。指板では上行形を表示します。';
+  heading.textContent='同じキーのナチュラルマイナーと比べる';
+  const names=t=>scaleNotes(key,t).map(n=>n.name).join(' · ');
+  related.textContent=SCALES[type].name+'：'+names(type)+' ／ ナチュラルマイナー：'+names('minor');
+  note.textContent=harmonic?'7度からルートへは半音。ルートに戻る感じが強くなります。':'ジャズでは上行・下行ともこの形を使います。クラシックでは下行時にナチュラルマイナーに戻すのが一般的です。';
+  return;
+ }
+ heading.textContent='同じ7音と中心音の違い';
+ note.textContent='中心音は、メロディーや伴奏が「ここに落ち着く」と感じさせる音。弾き始める音を変えるだけではなく、どの音を中心に感じるかで、同じ7音でも響きやコードの働きが変わります。';
+ const r=relatedScale(key,type),currentName=r.display+' '+SCALES[type].name,otherName=r.root+' '+SCALES[r.relatedType].name;
+ document.querySelector('#scale-explanation').textContent='指板のスケール：'+currentName+' は '+otherName+' と同じ7音。中心音は '+r.display+'（'+otherName+' では '+r.root+'）です。'+(type==='minor'?' 同じキーのドリアンと違うのは6度。ナチュラルマイナーは♭6、ドリアンは6です。':'');
+ document.querySelector('#related-notes').textContent=currentName+'：'+r.currentNotes.join(' · ')+' ／ '+otherName+'：'+r.relatedNotes.join(' · ');
+}
+function diatonicChords(key,mode,size){
+ const intervals=SCALES[mode].intervals;
+ const names=intervals.map((n,i)=>spell(key,(KEY_PC[key]+n)%12,i));
+ const degrees=mode==='minor'?['i','ii°','♭III','iv','v','♭VI','♭VII']:['I','ii','iii','IV','V','vi','vii°'];
+ const qualities={'4,7':'','3,7':'m','3,6':'dim','4,7,11':'maj7','4,7,10':'7','3,7,10':'m7','3,6,10':'m7b5'};
+ return intervals.map((root,i)=>{const indices=Array.from({length:Number(size)},(_,j)=>(i+j*2)%7);const quality=qualities[indices.slice(1).map(j=>(intervals[j]-root+12)%12).join(',')];return {degree:degrees[i].replace('°',Number(size)===4?'ø7':'°')+(Number(size)===4&&!degrees[i].includes('°')?(quality==='maj7'?'maj7':'7'):''),name:names[i]+quality,tones:indices.map(j=>names[j]),pcs:indices.map(j=>(KEY_PC[key]+intervals[j])%12)};});
+}
+function renderChords(){const key=document.querySelector('#key').value,mode=document.querySelector('#chord-mode').value,size=document.querySelector('#chord-size').value;const relation=relatedScale(key,mode==='minor'?'minor':'major');document.querySelector('#chord-relation').textContent=mode==='minor'?'コード側の調性：'+relation.display+' ナチュラルマイナーは '+relation.root+' メジャーの平行調。同じ7音ですが、中心音は '+relation.display+' です。':'コード側はメジャーの調性です。指板のスケール設定とは独立しています。';document.querySelector('#chord-title').textContent=key.replace('b','♭').replace('#','♯')+' '+(mode==='minor'?'ナチュラルマイナー':'メジャー')+' · '+size+'和音';document.querySelector('#chord-list').innerHTML=diatonicChords(key,mode,size).map(c=>`<li class="chord-card"><span class="chord-degree">${c.degree}</span><strong class="chord-name">${c.name}</strong><span class="chord-tones">${c.tones.join(' · ')}</span></li>`).join('');}
+const CAGED_SHAPES={
+ C:[null,3,2,0,1,0], A:[null,0,2,2,2,0], G:[3,2,0,0,0,3],
+ E:[0,2,2,1,0,0], D:[null,null,0,2,3,2]
+};
+const CAGED_MINOR_SHAPES={
+ // Lower the major third. In C and G forms, omit one duplicated third
+ // so the movable voicing fits the same fret span as its major counterpart.
+ C:[null,3,1,0,1,null], A:[null,0,2,2,1,0], G:[3,1,0,0,null,3],
+ E:[0,2,2,0,0,0], D:[null,null,0,2,3,1]
+};
+let cagedSelection='off';
+function cagedShape(key,shape,type='major') {
+ const form=(majorTriad(type)?CAGED_SHAPES:CAGED_MINOR_SHAPES)[shape];
+ if(!form) return null;
+ const shift=(KEY_PC[key]-KEY_PC[shape]+12)%12;
+ const frets=form.map(f=>f===null?null:f+shift);
+ const notes=frets.flatMap((f,i)=>f===null?[]:[{string:6-i,fret:f,pc:(TUNING[5-i]+f)%12}]);
+ return {frets,notes,min:Math.min(...notes.map(n=>n.fret)),max:Math.max(...notes.map(n=>n.fret))};
+}
+function renderCaged(key,type,filter){
+ const info=document.querySelector('#caged-info');
+ if(!info) return null;
+ const buttons=document.querySelectorAll('#caged-buttons button');
+ const selection=isPenta(type)?(pentaCagedOpen?pentaShape:'off'):cagedSelection;
+ const shape=cagedShape(key,selection,type);
+ for(const b of buttons)b.setAttribute('aria-pressed',String(b.dataset.shape===selection));
+ info.hidden=!shape;
+ if(shape){
+  const keyName=key.replace('b','♭').replace('#','♯');
+  const roots=shape.notes.filter(n=>n.pc===KEY_PC[key]).map(n=>n.string+'弦 '+n.fret+'F').join('、');
+  info.textContent=keyName+(majorTriad(type)?'メジャー':'m（マイナー）')+'を'+selection+'型で：'+shape.frets.map(f=>f===null?'×':f).join('／')+'（6弦→1弦）。ルート：'+roots+'。青緑の輪が型の構成音。'+(filter!=='all'?' 指板では上の音の絞り込みを適用しています。':'');
+ }else info.textContent='';
+ return shape;
+}
+function centerCaged(){
+ const wrap=document.querySelector('.board-wrap'), board=document.querySelector('#board');
+ if(!wrap||!board||!board.querySelectorAll) return;
+ const key=document.querySelector('#key').value;
+ const type=document.querySelector('#scale').value;
+ const shape=cagedShape(key,isPenta(type)?pentaShape:cagedSelection,type);
+ if(!shape||wrap.scrollWidth<=wrap.clientWidth) return;
+ const x0=shape.min===0?83:136+(shape.min-.5)*69, x1=shape.max===0?83:136+(shape.max-.5)*69;
+ const middle=(x0+x1)/2*board.getBoundingClientRect().width/1240;
+ wrap.scrollLeft=Math.max(0,middle-wrap.clientWidth/2);
+}
+// Fret pairs per string (1 to 6), anchored to A minor / relative C major.
+const PENTA_FORMS={
+ main:[[5,8],[5,8],[5,7],[5,7],[5,7],[5,8]],
+ p2:[[8,10],[8,10],[7,9],[7,10],[7,10],[8,10]],
+ p3:[[10,12],[10,13],[9,12],[10,12],[10,12],[10,12]],
+ second:[[12,15],[13,15],[12,14],[12,14],[12,15],[12,15]],
+ p5:[[15,17],[15,17],[14,17],[14,17],[15,17],[15,17]]
+};
+let pentaMode='main',pentaCagedOpen=false,pentaShape='off',pentaBlock='main',pentaStrings=0,pentaPair=null,pentaFrame=true;
+const isPenta=type=>type==='majorPent'||type==='minorPent';
+const bounds=points=>({points,min:Math.min(...points.map(n=>n.fret)),max:Math.max(...points.map(n=>n.fret))});
+const pointKey=n=>n.string+':'+n.fret;
+function pentaPositions(key,type,mode){
+ const form=PENTA_FORMS[mode],values=form.flat(),max=Math.max(...values);
+ let shift=(KEY_PC[key]-(type==='majorPent'?0:9)+12)%12;
+ while(max+shift>15)shift-=12;
+ const notes=new Map(scaleNotes(key,type).map(n=>[n.pc,n]));
+ return form.flatMap((frets,i)=>frets.map(fret=>({...notes.get((TUNING[i]+fret+shift)%12),string:i+1,fret:fret+shift})));
+}
+function pentaBlocks(key,type){
+ return Object.keys(PENTA_FORMS).map(id=>({id,...bounds(pentaPositions(key,type,id))})).sort((a,b)=>a.min-b.min);
+}
+function pentaPractice(key,type){
+ const blocks=pentaBlocks(key,type),block=blocks.find(b=>b.id===pentaBlock)??blocks[0];
+ const pairs=blocks.slice(0,-1).map((b,i)=>[b,blocks[i+1]]);
+ const selected=pentaPair===null?Math.min(blocks.indexOf(block),pairs.length-1):Math.min(pentaPair,pairs.length-1);
+ if(pentaMode==='bridge'){
+  const [l,r]=pairs[selected],common=new Set(l.points.map(pointKey));
+  return {...bounds([...l.points,...r.points]),regions:[l,r],accent:r.points.filter(n=>common.has(pointKey(n))),blocks,pairs,selected};
+ }
+ const range=pentaMode==='six'?bounds(block.points.filter(n=>n.string<=6-pentaStrings&&n.string>=4-pentaStrings)):block;
+ return {...range,regions:[range],accent:pentaMode==='six'?range.points:[],blocks,pairs,selected};
+}
+function syncOptions(el,items,selected){
+ if(!el)return;
+ const markup=items.map(([v,name])=>`<option value="${v}">${name}</option>`).join('');
+ if(el.dataset?.options!==markup){el.innerHTML=markup;if(el.dataset)el.dataset.options=markup;}
+ el.value=String(selected);
+}
+function renderPenta(key,type,filter){
+ const active=isPenta(type);
+ const opts=document.querySelector('#penta-options'),study=document.querySelector('#penta-study'),caged=document.querySelector('#caged-section');
+ if(!opts||!study||!caged)return;
+ opts.hidden=!active;study.hidden=!active;caged.hidden=active&&!pentaCagedOpen;
+ const toggle=document.querySelector('#penta-caged');
+ toggle.setAttribute('aria-pressed',String(pentaCagedOpen));toggle.textContent=pentaCagedOpen?'CAGEDを閉じる':'CAGEDを開く';
+ const dot=document.querySelector('#root-dot');if(dot?.style)dot.style.background=active&&filter==='all'?'#205d9e':'';
+ if(!active)return;
+ const frame=document.querySelector('#penta-frame');if(frame)frame.checked=pentaFrame;
+ for(const b of document.querySelectorAll('.penta-tabs button'))b.setAttribute('aria-pressed',String(b.dataset.penta===pentaMode));
+ const practice=pentaPractice(key,type),bridge=pentaMode==='bridge',six=pentaMode==='six';
+ document.querySelector('#penta-block-label').hidden=bridge;
+ document.querySelector('#penta-pair-label').hidden=!bridge;
+ document.querySelector('#penta-strings-label').hidden=!six;
+ const span=b=>b.min+'〜'+b.max+'F';
+ syncOptions(document.querySelector('#penta-block'),practice.blocks.map(b=>[b.id,span(b)+(b.id==='main'?'（メイン）':'')]),pentaBlock);
+ syncOptions(document.querySelector('#penta-pair'),practice.pairs.map(([l,r],i)=>[i,span(l)+' と '+span(r)]),practice.selected);
+ document.querySelector('#penta-strings').value=String(pentaStrings);
+ const hint=!pentaFrame?'練習枠と目印は非表示。':bridge?'隣どうしの枠を行き来。青い輪は両方の形にある音。':six?'青い輪の6音を、低い弦から2音ずつ。':'青い枠の形を1つずつ覚える。';
+ document.querySelector('#penta-tip').textContent=practice.min+'〜'+practice.max+'F｜'+hint+(filter!=='all'?' 音の絞り込み中。':'');
+ return practice;
+}
+function centerPenta(){
+ const wrap=document.querySelector('.board-wrap'),board=document.querySelector('#board'),type=document.querySelector('#scale').value;
+ if(!pentaFrame||!isPenta(type)||!wrap?.clientWidth||wrap.scrollWidth<=wrap.clientWidth||!board?.getBoundingClientRect)return;
+ const {min,max}=pentaPractice(document.querySelector('#key').value,type),x=f=>f===0?83:136+(f-.5)*69;
+ wrap.scrollLeft=Math.max(0,(x(min)+x(max))/2*board.getBoundingClientRect().width/1240-wrap.clientWidth/2);
+}
+function render(){renderChords();const key=document.querySelector('#key').value,type=document.querySelector('#scale').value,labels=document.querySelector('#labels').value,filter=document.querySelector('#filter').value;renderExplanation(key,type);const practice=renderPenta(key,type,filter);const shape=renderCaged(key,type,filter);const extra=EXTENSION_MODES[filter];const extHint=document.querySelector('#extension-hint');if(extHint){extHint.hidden=!extra;extHint.textContent=filter==='triad-all-tensions'?'♭9・9・♯9・11・♯11・♭13・13を比較する表示です。全部を同時に弾く意味ではなく、7度も自動では足しません。短3度と♯9は同じフレットに両方の呼び方を表示します。':'トライアドに選んだ音だけを足します。選択中のスケールにない音も表示できます。';}const scale=extra?selectedNotes(key,type,filter):scaleNotes(key,type),name=key.replace('b','♭').replace('#','♯')+' '+SCALES[type].name;document.querySelector('#title').textContent=name+(extra?' · トライアド＋'+extra.label:'');const notes=document.querySelector('#notes');const paired=labels==='solfege',withNames=labels==='degrees',nameSolfege=labels==='name-solfege',stacked=paired||withNames||nameSolfege;notes.className=stacked?'notes solfege-notes':'notes';if(paired)notes.innerHTML=scale.map(n=>`<span class="solfege-chip${['♭3','♭6','♭7'].includes(n.degree)?' is-focus':''}">${n.name} / ${n.degree} / <strong>${solfegeLabel(n.degree)}</strong></span>`).join('');else if(nameSolfege)notes.innerHTML=scale.map(n=>`<span class="solfege-chip${['♭3','♭6','♭7'].includes(n.degree)?' is-focus':''}">${n.name} / <strong>${solfegeLabel(n.degree)}</strong></span>`).join('');else if(withNames)notes.innerHTML=scale.map(n=>`<span class="solfege-chip">${n.name} / <strong>${n.degree}</strong></span>`).join('');else notes.textContent=scale.map(n=>n.name).join('  ');document.querySelector('#third-label').textContent=majorTriad(type)?'3（長3度）':'♭3（短3度）';const blueLegend=document.querySelector('#blue-legend');if(blueLegend)blueLegend.hidden=type!=='blues'||filter!=='all';const extLegend=document.querySelector('#extension-legend'),extLabel=document.querySelector('#extension-label'),otherLegend=document.querySelector('#other-legend');if(extLegend)extLegend.hidden=!extra;if(extLabel)extLabel.textContent=filter==='triad-all-tensions'?'追加テンション':extra?.label??'';if(otherLegend)otherLegend.hidden=!!extra;const x=f=>f===0?83:136+(f-.5)*69,y=s=>112+(s-1)*43;let out=`<title>${name}のギター指板</title><desc>1弦が上、6弦が下。開放弦から15フレット。上下にフレット番号、指板内にポジションマーク。</desc><rect x="136" y="94" width="1035" height="251" fill="#fafaf7"/>`;
+for(let f=0;f<=15;f++){for(const yy of [38,405])out+=`<text class="fret-label" data-fret="${f}" x="${x(f)}" y="${yy}" text-anchor="middle" fill="#465044" font-size="19">${f}</text>`;if([3,5,7,9,12,15].includes(f))for(const yy of (f===12?[176.5,262.5]:[219.5]))for(const dx of [0])out+=`<circle class="position-marker" data-fret="${f}" cx="${x(f)+dx}" cy="${yy}" r="4" fill="#a8b39f"/>`;}
+for(let f=0;f<=15;f++)out+=`<line x1="${136+f*69}" y1="94" x2="${136+f*69}" y2="345" stroke="${f===0?'#283426':'#c2c9bd'}" stroke-width="${f===0?5:1.2}"/>`;
+for(let s=1;s<=6;s++){out+=`<text x="21" y="${y(s)+6}" fill="#445140" font-size="16">${s}弦</text><line x1="62" y1="${y(s)}" x2="1171" y2="${y(s)}" stroke="#84917d" stroke-width="${.8+s*.3}"/>`;}
+if(shape){
+ const x0=shape.min===0?62:x(shape.min)-27, x1=x(shape.max)+27;
+ out+=`<rect class="caged-range" x="${x0}" y="65" width="${x1-x0}" height="293" rx="9" fill="#2d7469" fill-opacity=".08" stroke="#2d7469" stroke-width="1.5" stroke-dasharray="6 5"/>`;
+}
+if(practice&&pentaFrame)practice.regions.forEach((region,i)=>{
+ const x0=region.min===0?56:x(region.min)-31,x1=x(region.max)+31;
+ const strings=region.points.map(n=>n.string),top=y(Math.min(...strings))-27,bottom=y(Math.max(...strings))+27;
+ out+=`<rect class="penta-range" data-min="${region.min}" data-max="${region.max}" x="${x0}" y="${top}" width="${x1-x0}" height="${bottom-top}" fill="#1f63a5" fill-opacity=".045" stroke="#2364a4" stroke-width="2.5" ${i?'stroke-dasharray="7 4"':''} rx="10"/>`;
+});
+const accents=new Set(pentaFrame?(practice?.accent.map(pointKey)??[]):[]);
+for(const n of getNotes(key,type,filter)){
+ const equivalents=[n,...(n.aliases??[])], alias=equivalents.length>1;
+ const combined=fn=>equivalents.map(fn).join('/');
+ const first=combined(q=>labels==='names'||nameSolfege?q.name:q.degree);
+ const second=combined(q=>withNames?q.name:solfegeLabel(q.degree));
+ const marked=shape?.notes.some(p=>p.string===n.string&&p.fret===n.fret);
+ if(marked)out+=alias
+  ?`<ellipse class="caged-ring" data-string="${n.string}" data-fret="${n.fret}" cx="${x(n.fret)}" cy="${y(n.string)}" rx="30" ry="20" fill="none" stroke="#20685b" stroke-width="3"/>`
+  :`<circle class="caged-ring" data-string="${n.string}" data-fret="${n.fret}" cx="${x(n.fret)}" cy="${y(n.string)}" r="22" fill="none" stroke="#20685b" stroke-width="3"/>`;
+ const label=equivalents.map(q=>`${q.name}（${q.degree}${paired||nameSolfege?' / '+solfegeLabel(q.degree):''}）`).join('・');
+ if(accents.has(pointKey(n)))out+=`<circle class="penta-guide" cx="${x(n.fret)}" cy="${y(n.string)}" r="20" fill="none" stroke="#205d9e" stroke-width="2.5"/>`;
+ const color=practice&&filter==='all'&&n.role==='root'?'#205d9e':COLORS[n.role];
+ const mark=alias
+  ?`<ellipse cx="${x(n.fret)}" cy="${y(n.string)}" rx="26" ry="17" fill="${COLORS[n.role]}" stroke="${COLORS.extension}" stroke-width="2"/>`
+  :`<circle cx="${x(n.fret)}" cy="${y(n.string)}" r="17" fill="${color}" stroke="${n.role==='other'?'#5c6658':color}" stroke-width="1.5"/>`;
+ out+=`<g class="note" data-string="${n.string}" data-fret="${n.fret}" data-pc="${n.pc}" data-degree="${n.degree}" data-role="${n.role}"><title>${n.string}弦 ${n.fret}フレット：${label}</title>${mark}<text x="${x(n.fret)}" y="${y(n.string)+(stacked?-3:6)}" text-anchor="middle" fill="${['root','blue','extension'].includes(n.role)?'white':'#172314'}" font-size="${alias?10:stacked?(Math.max(first.length,second.length)>3?10:12):first.length>2?14:17}" font-weight="650">${stacked?`<tspan x="${x(n.fret)}">${first}</tspan><tspan x="${x(n.fret)}" dy="14">${second}</tspan>`:first}</text></g>`;
+}
+document.querySelector('#board').innerHTML=out;
+document.querySelector('#board').setAttribute('aria-label',name+(extra?'、トライアド＋'+extra.label:'')+'、'+(paired?'度数とソルフェージュ':nameSolfege?'音名とソルフェージュ':withNames?'度数と音名':'音名')+'表示');
+}
+for(const s of document.querySelectorAll('select'))s.addEventListener('change',()=>{if(s.id==='scale'){pentaMode='main';pentaBlock='main';pentaStrings=0;pentaPair=null;pentaCagedOpen=false;pentaShape='off';}if(s.id==='penta-block'){pentaBlock=s.value;pentaPair=null;}if(s.id==='penta-strings')pentaStrings=Number(s.value);if(s.id==='penta-pair')pentaPair=Number(s.value);render();if(s.id==='key'||s.id==='scale'||s.id.startsWith('penta-')){if(isPenta(document.querySelector('#scale').value))centerPenta();else centerCaged();}});
+for(const b of document.querySelectorAll('#caged-buttons button'))b.addEventListener('click',()=>{if(isPenta(document.querySelector('#scale').value))pentaShape=b.dataset.shape;else cagedSelection=b.dataset.shape;render();centerCaged();});
+for(const b of document.querySelectorAll('.penta-tabs button'))b.addEventListener('click',()=>{pentaMode=b.dataset.penta;render();centerPenta();});
+document.querySelector('#penta-frame')?.addEventListener('change',e=>{pentaFrame=e.currentTarget.checked;render();if(pentaFrame)centerPenta();});
+document.querySelector('#penta-caged')?.addEventListener('click',()=>{pentaCagedOpen=!pentaCagedOpen;if(!pentaCagedOpen)pentaShape='off';render();});
+renderSolfegeTable();
+render();
+</script></html>
