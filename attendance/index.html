@@ -1270,7 +1270,22 @@ function renderContent(){
 }
 
 /* ====== dirty / sync ====== */
-function markDirty(){ dirty=true; saveLocal(); updateStatus('未保存の変更あり'); }
+// 編集のたびに増える番号。保存・読込の開始時に控えておき、終了時に変わっていたら
+// 「その間に入力があった」と判断する（保存中の入力を保存済と表示しない／読込で消さない）
+let editSeq = 0;
+// 未保存の印は端末にも残す（iPhoneのSafariがタブを閉じても、開き直した時に上書きしないため）
+const LS_DIRTY_KEY = LS_KEY + '_unsaved';
+function setDirty(v){
+  dirty = v;
+  try{
+    if(v && store.teacherId) localStorage.setItem(LS_DIRTY_KEY, store.teacherId);
+    else if(!v) localStorage.removeItem(LS_DIRTY_KEY);
+  }catch(e){}
+}
+function hasUnsavedFromLastTime(){
+  try{ return !!store.teacherId && localStorage.getItem(LS_DIRTY_KEY) === store.teacherId; }catch(e){ return false; }
+}
+function markDirty(){ editSeq++; setDirty(true); saveLocal(); updateStatus('未保存の変更あり'); }
 function updateStatus(msg){ document.getElementById('syncStatus').textContent = msg; }
 function toast(msg){
   const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show');
@@ -1280,8 +1295,9 @@ let saving = false;
 async function doSave(){
   if(saving) return;
   saveLocal();
-  if(!effectiveUrl() || !store.teacherId){ toast('ローカル保存のみ（講師未選択）'); dirty=false; updateStatus('ローカル保存済'); return; }
+  if(!effectiveUrl() || !store.teacherId){ toast('ローカル保存のみ（講師未選択）'); setDirty(false); updateStatus('ローカル保存済'); return; }
   saving = true;
+  const seqAtStart = editSeq; // この時点の内容を送る（pushAllが今のstoreをまとめて送信）
   const btn=document.getElementById('btnSave');
   const orig = btn.textContent;
   btn.disabled=true;
@@ -1297,7 +1313,13 @@ async function doSave(){
   const to = setTimeout(()=>ctrl.abort(), 30000);
   try{
     await pushAll(ctrl.signal);
-    dirty=false; updateStatus('保存済 ✓'); toast('スプレッドシートに保存しました');
+    if(editSeq === seqAtStart){
+      setDirty(false); updateStatus('保存済 ✓'); toast('スプレッドシートに保存しました');
+    }else{
+      // 保存中に入力された分はまだ送っていない
+      updateStatus('未保存の変更あり');
+      toast('保存中に入力した分はまだです。もう一度「保存」を押してください');
+    }
   }catch(e){
     const aborted = e.name === 'AbortError';
     updateStatus(aborted?'保存タイムアウト':'保存失敗：'+e.message);
@@ -1330,20 +1352,26 @@ async function doRebuild(){
     btn.disabled=false; btn.textContent=orig;
   }
 }
-async function doReload(){
+// force=true は講師切替時専用（前の講師のデータを持ち越さないため、必ず読み込み結果を使う）
+async function doReload(force){
   if(!effectiveUrl()){ toast('中央URL未設定'); return; }
   if(!store.teacherId){ toast('先に「設定」で講師を選択してください'); return; }
-  if(dirty && !confirm('未保存の変更があります。サーバーのデータで上書きしますか？')) return;
+  if(!force && dirty && !confirm('未保存の変更があります。サーバーのデータで上書きしますか？')) return;
   reloadPending++;
   updateStatus('読み込み中…');
+  const seqAtStart = editSeq;
   try{
     const r = await fetchAll();
-    if(r && r.ok){
+    if(r && r.ok && !force && editSeq !== seqAtStart){
+      // 読み込み中に入力があった。読み込んだデータで上書きするとその入力が消えるので使わない
+      updateStatus('未保存の変更あり');
+      toast('読み込み中に入力があったため、読み込みは中止しました。「保存」を押してください');
+    }else if(r && r.ok){
       store.classes = Array.isArray(r.classes) ? r.classes : [];
       store.records = r.records || {};
       if(!store.classes.length) store.classes = [makeClass('クラス1')];
       restoreViewPosition();
-      saveLocal(); renderAll(); dirty=false; updateStatus('読込済 ✓'); toast('最新データを取得しました');
+      saveLocal(); renderAll(); setDirty(false); updateStatus('読込済 ✓'); toast('最新データを取得しました');
     }else{ updateStatus('読込失敗：'+(r&&r.error||'不明')); toast('読込に失敗しました'); }
   }catch(e){ updateStatus('読込失敗：'+e.message); toast('読込に失敗しました'); }
   finally{ reloadPending--; }
@@ -1509,7 +1537,12 @@ function init(){
   if(effectiveUrl()){
     fetchTeachers().then(list=>{ teacherList=list; }).catch(()=>{});
     fetchMaterials().then(m=>{ materials=m; if(Object.keys(m).length) renderContent(); }).catch(()=>{});
-    if(store.teacherId){ doReload(); } else { updateStatus('設定で講師を選択してください'); }
+    if(store.teacherId && hasUnsavedFromLastTime()){
+      // 前回、保存前に画面が閉じられた。サーバーのデータで上書きせず、端末内の入力を残す
+      setDirty(true);
+      updateStatus('未保存の変更あり');
+      toast('前回の入力がまだ保存されていません。「保存」を押してください');
+    } else if(store.teacherId){ doReload(); } else { updateStatus('設定で講師を選択してください'); }
   } else { updateStatus('ローカル保存モード'); }
 
   document.getElementById('classSel').onchange=e=>{ curClassId=e.target.value; curSession=1; saveViewPosition(); renderAll(); };
@@ -1595,9 +1628,9 @@ function init(){
       // 【重要】別講師に切り替えたら、前の講師のデータを絶対に引きずらない。
       // 以前はここでdoReload()だけ呼んでいたが、dirty時の確認をキャンセルすると
       // 「講師名だけ新しい・中身は前の講師」の状態で保存でき、別講師のシートを汚染していた。
-      store.classes = []; store.records = {}; curClassId = null; dirty = false;
+      store.classes = []; store.records = {}; curClassId = null; setDirty(false);
       saveLocal(); renderAll();
-      doReload(); // 選んだ講師のデータを取得
+      doReload(true); // 選んだ講師のデータを取得（途中の操作があっても必ず読み込み結果を使う）
       toast('講師を切り替えています');
       return;
     }
@@ -1614,16 +1647,17 @@ function init(){
     controls.forEach(control=>control.disabled=true);
     saveButton.disabled = true;
     saveButton.textContent = '保存中…';
-    dirty = true;
+    setDirty(true);
+    const settingsSeq = editSeq;
     status.style.color = 'var(--sub)';
     status.textContent = '設定・生徒情報と現在の記録をスプレッドシートに保存しています…';
     const controller = new AbortController();
     const timeout = setTimeout(()=>controller.abort(), 30000);
     try{
       await pushAll(controller.signal);
-      dirty = false;
       saveLocal();
-      updateStatus('保存済 ✓');
+      if(editSeq === settingsSeq){ setDirty(false); updateStatus('保存済 ✓'); }
+      else { updateStatus('未保存の変更あり'); }
       document.getElementById('dlgSettings').close();
       renderAll();
       toast('設定をスプレッドシートに保存しました');
