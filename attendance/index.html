@@ -108,6 +108,8 @@
   .pay label{font-size:10px;color:var(--sub);display:block;margin-bottom:2px;white-space:nowrap;}
   .pay input{width:100%;padding:6px 4px;border:1px solid var(--line);border-radius:8px;background:#fafafa;font-size:13px;min-width:0;}
   .date-wrap{display:flex;gap:4px;align-items:stretch;}
+  .paid-note{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;padding:6px 8px;border-radius:8px;background:#e8f5ef;color:#0b6b52;font-size:14px;font-weight:700;}
+  .paid-note small{font-size:11px;font-weight:400;color:var(--sub);}
   .date-wrap input{flex:1;min-width:0;}
   .date-clear{flex:0 0 auto;width:28px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--sub);font-size:13px;cursor:pointer;padding:0;}
   .note-pencil{flex:0 0 auto;width:26px;height:24px;border:1px solid var(--line);border-radius:6px;background:#fff;color:#b0b0b5;font-size:13px;padding:0;line-height:1;}
@@ -1098,6 +1100,22 @@ function prevSessionPlan(){
   const txt = (r && r.memo && r.memo.next) ? r.memo.next : '';
   return {y,m,s,txt};
 }
+// その月の別の回に入っている月謝の受領日を探す（記録は作らない・読むだけ）
+function paidInOtherSession(classId, year, month, session, studentId){
+  const m = store.records[classId] && store.records[classId][year] && store.records[classId][year][month];
+  if(!m) return null;
+  for(const key of Object.keys(m).sort()){
+    if(String(key)===String(session) || !/^\d+$/.test(key)) continue;
+    const d = m[key] && m[key].pay && m[key].pay[studentId];
+    if(d) return {date:d, session:+key};
+  }
+  return null;
+}
+// YYYY-MM-DD → 11/9
+function shortDate(iso){
+  const p = String(iso||'').split('-');
+  return p.length===3 ? `${+p[1]}/${+p[2]}` : String(iso||'');
+}
 function renderContent(){
   renderHeader();
   const root = document.getElementById('content');
@@ -1168,11 +1186,16 @@ function renderContent(){
       : (s.note ? `<div class="note-badge"><span class="warn-ico">⚠</span> ${escapeHtml(s.note)}</div>` : '');
     const pay = rec.pay[s.id]||'';
     const fac = facility[s.id]||'';
+    // 同じ月の別の回で月謝を受け取り済みなら、この回は入力欄の代わりに「受領済」を表示だけする
+    const paidElsewhere = pay ? null : paidInOtherSession(curClassId, curYear, curMonth, curSession, s.id);
+    const payField = paidElsewhere
+      ? `<div class="paid-note">${escapeHtml(shortDate(paidElsewhere.date))} 受領済<small>第${paidElsewhere.session}回で入力</small></div>`
+      : `<div class="date-wrap"><input type="date" data-pay="${s.id}" value="${pay}">
+            <button type="button" class="date-clear" data-clearpay="${s.id}" title="受領日を消す">✕</button></div>`;
     const payRow = suspended ? '' : `
       <div class="pay-row">
         <div class="pay"><label>月謝（${curMonth}月）</label>
-          <div class="date-wrap"><input type="date" data-pay="${s.id}" value="${pay}">
-            <button type="button" class="date-clear" data-clearpay="${s.id}" title="受領日を消す">✕</button></div></div>
+          ${payField}</div>
         <div class="pay"><label>施設費（年1回）</label>
           <div class="date-wrap"><input type="date" data-fac="${s.id}" value="${fac}">
             <button type="button" class="date-clear" data-clearfac="${s.id}" title="受領日を消す">✕</button></div></div>
