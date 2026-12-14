@@ -121,6 +121,9 @@
   .student-day b{font-size:10px;font-weight:700}
   .lesson-mark{width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;margin:2px auto 0;font-size:11px;font-weight:800}
   .lesson-mark.makeup{background:#ef8a3c}
+  .lesson-mark.moved{background:#fff;color:var(--accent);box-shadow:inset 0 0 0 2px var(--accent)}
+  .lesson-mark.off{background:#e6e6e3;color:#777;font-size:10px}
+  .mk-dot.moved{background:#fff;box-shadow:inset 0 0 0 2px var(--accent)}.mk-dot.off{background:#e6e6e3}
   .makeup-picker{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:12px;max-height:210px;overflow:auto;background:#fafbf9}
   .makeup-picker .mp-room{font-size:11px;font-weight:800;color:var(--muted);margin:7px 0 3px}
   .makeup-picker label{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:999px;padding:3px 10px;margin:0 5px 5px 0;font-size:12px;font-weight:700;cursor:pointer;background:#fff;color:var(--text)}
@@ -171,7 +174,7 @@
     aside,header,.summary,.view:not(#student),#student .toolbar{display:none!important}
     .app{display:block}.content{padding:0}.panel{border:0;box-shadow:none}.panel-h{display:none}
     #student{display:block!important}.student-calendars{grid-template-columns:repeat(3,1fr)}
-    .makeup-picker{display:none!important}
+    .makeup-picker,.screen-only{display:none!important}
     .student-sheet{border:0;padding:0}.student-title h2{font-size:18px}.student-title p{font-size:11px}
     body{background:#fff}
   }
@@ -193,6 +196,7 @@
       <div id="loginCompact" class="login-compact hidden">
         <span class="who" id="loginStatus">未ログイン</span>
         <button class="switch" id="btnSwitchUser">切替</button>
+        <button class="switch" id="btnLogout">ログアウト</button>
       </div>
     </div>
     <div class="quick-sync">
@@ -206,7 +210,7 @@
       <button class="nav-btn manager-only" data-view="teachers">講師スケジュール</button>
       <button class="nav-btn" data-view="month">講師カレンダー</button>
       <div class="nav-group">入力</div>
-      <button class="nav-btn" data-view="input">予定入力</button>
+      <button class="nav-btn member-only" data-view="input">予定入力</button>
       <button class="nav-btn" data-view="availability">空き教室検索</button>
       <div class="nav-group">マスタ・配布</div>
       <button class="nav-btn manager-only" data-view="recurring">基本スケジュール</button>
@@ -215,7 +219,7 @@
       <button class="nav-btn admin-only" data-view="settings">設定</button>
       <button class="nav-btn" data-view="share">共有用まとめ</button>
     </nav>
-    <div class="side-note">MVP版 <b>build 1104a</b>（講師22人）。GAS URLを設定するとスプレッドシートに保存します。</div>
+    <div class="side-note">MVP版 <b>build 1214a</b>（講師22人）。GAS URLを設定するとスプレッドシートに保存します。</div>
   </aside>
 
   <main>
@@ -229,7 +233,7 @@
             <input class="chip" id="currentDate" type="date" title="日付を選ぶ">
             <select class="chip" id="roomFilter"></select>
           </span>
-          <button class="primary" id="btnQuickAdd">＋ 予定追加</button>
+          <button class="primary member-only" id="btnQuickAdd">＋ 予定追加</button>
         </div>
       </div>
       <div class="tabs">
@@ -295,6 +299,7 @@
                 <div class="field"><label>メインカテゴリ</label><select id="eventCategory"></select></div>
                 <div class="field"><label>クラス種別</label><select id="eventClassType"></select></div>
                 <div class="field"><label>状態</label><select id="eventStatus"></select></div>
+                <div class="field hidden" id="makeupForField"><label>振替元（休講にした予定）</label><select id="eventMakeupFor"></select></div>
                 <div class="field"><label>クラス名</label><input id="eventClassName" placeholder="1・3週月曜10時クラス"></div>
                 <div class="field"><label>メモ</label><input id="eventMemo" placeholder="管理者だけ確認"></div>
               </div>
@@ -535,12 +540,19 @@ function patternLabel(p){return (PATTERNS[p]||PATTERNS.first_third).label;}
 function patternShort(p){return (PATTERNS[p]||PATTERNS.first_third).short;}
 function patternWeeks(p){return (PATTERNS[p]||PATTERNS.first_third).weeks;}
 let currentUser=null;
+const LOGIN_KEY="classroom-calendar-login";
+// 未ログイン時の利用者。画面上はすべて「使用中」表示で、予定の入力はできない。
+const GUEST={id:"__guest",name:"未ログイン",role:"viewer"};
+function isGuest(){return !currentUser||currentUser.id===GUEST.id;}
+function rememberLogin(id){try{if(id)localStorage.setItem(LOGIN_KEY,id);else localStorage.removeItem(LOGIN_KEY);}catch(e){}}
+// 開いただけで管理者にならない。この端末でPINログインした利用者だけを復元する。
+function restoreLogin(){let id="";try{id=localStorage.getItem(LOGIN_KEY)||"";}catch(e){}const u=(state.teachers||[]).find(t=>t.id===id&&t.active!==false);loginAs(u||GUEST);}
 let currentView="rooms";
 let roomsMode="day";
 function isMonthlyView(){return currentView==="month"||currentView==="student"||(currentView==="rooms"&&roomsMode==="month");}
 let selectedCategory="all";
 const LARGE_REMOVAL=10;
-const EVENT_FORM_FIELDS=["eventId","eventDate","eventRoom","eventStart","eventEnd","eventTeacher","eventCategory","eventClassType","eventStatus","eventClassName","eventMemo"];
+const EVENT_FORM_FIELDS=["eventId","eventDate","eventRoom","eventStart","eventEnd","eventTeacher","eventCategory","eventClassType","eventStatus","eventMakeupFor","eventClassName","eventMemo"];
 let eventFormBaseline=null,eventFormTouched=false;
 let state=loadLocal()||seedData();
 let syncBase=loadSyncBase();
@@ -653,7 +665,7 @@ function init(){
   $("gasUrl").value=localStorage.getItem(URL_KEY)||DEFAULT_GAS_URL;
   if(!state.teachers||!state.teachers.length||!state.rooms||!state.rooms.length){state=seedData();saveLocal();}
   fillSelectors();bind();
-  if(state.teachers[0])loginAs(state.teachers[0]);
+  restoreLogin();
   render();
   captureEventForm();
   if($("gasUrl").value.trim())loadRemote(true);
@@ -698,18 +710,19 @@ function fillClassTypeSelectors(){
   $("recurringClassType").innerHTML=state.classTypes.filter(t=>t.active!==false).map(t=>`<option value="${t.id}">${byId(state.categories,t.categoryId).name} / ${t.name}</option>`).join("");
 }
 function bind(){
-  $("btnLogin").onclick=()=>{const u=byId(state.teachers,$("loginUser").value);if(($("loginPin").value||"")!==u.pin)return toast("PINが違います");loginAs(u);};
+  $("btnLogin").onclick=()=>{const u=byId(state.teachers,$("loginUser").value);if(!u.id||($("loginPin").value||"")!==u.pin)return toast("PINが違います");rememberLogin(u.id);loginAs(u);};
   document.querySelectorAll(".nav-btn").forEach(b=>b.onclick=()=>{showView(b.dataset.view);document.body.classList.remove("nav-open");});
   $("navToggle").onclick=()=>document.body.classList.toggle("nav-open");
   $("navBackdrop").onclick=()=>document.body.classList.remove("nav-open");
   document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));b.classList.add("active");selectedCategory=b.dataset.cat;render();});
   $("roomFilter").onchange=render;$("currentDate").onchange=()=>{syncEventDate($("currentDate").value);render();};
   $("prevDay").onclick=()=>shiftPeriod(-1);$("nextDay").onclick=()=>shiftPeriod(1);$("btnQuickAdd").onclick=()=>{if(clearForm())showView("input");};
+  $("btnLogout").onclick=()=>{if(hasEventFormEdits()&&!confirm("入力途中の予定があります。破棄してログアウトしますか？"))return;rememberLogin("");clearForm(true);loginAs(GUEST);};
   $("btnSwitchUser").onclick=()=>{$("loginForm").classList.remove("hidden");$("loginCompact").classList.add("hidden");$("loginBox").classList.remove("signedin");};
   $("roomsDayTab").onclick=()=>{roomsMode="day";render();};$("roomsMonthTab").onclick=()=>{roomsMode="month";render();};
   $("monthTeacher").onchange=()=>renderMonth();
   $("recurringRoomFilter").onchange=renderRecurring;$("recurringOnlyEmpty").onchange=renderRecurring;
-  $("eventCategory").onchange=fillClassTypeSelectors;["eventDate","eventRoom","eventTeacher","eventStart","eventEnd","eventClassType","eventStatus"].forEach(id=>$(id).onchange=renderFormCheck);
+  $("eventCategory").onchange=fillClassTypeSelectors;["eventDate","eventRoom","eventTeacher","eventStart","eventEnd","eventClassType","eventStatus"].forEach(id=>$(id).onchange=renderFormCheck);$("eventStatus").addEventListener("change",()=>fillMakeupForOptions());$("eventDate").addEventListener("change",()=>fillMakeupForOptions());
   $("btnSaveEvent").onclick=saveEvent;$("btnDeleteEvent").onclick=deleteEvent;$("btnClearForm").onclick=()=>clearForm();
   $("btnFindAvailability").onclick=renderAvailability;
   $("btnSaveRecurring").onclick=saveRecurring;$("btnNewRecurring").onclick=newRecurring;$("btnGenerateMonth").onclick=generateMonthEvents;$("btnGenerateYear").onclick=generateYearEvents;$("btnRebuildEvents").onclick=rebuildEvents;$("btnDeleteRecurring").onclick=deleteRecurring;
@@ -732,8 +745,8 @@ function bind(){
   $("btnSaveRoomMaster").onclick=saveRoomMaster;$("btnNewRoomMaster").onclick=clearRoomMaster;
   $("btnSaveClassTypeMaster").onclick=saveClassTypeMaster;$("btnNewClassTypeMaster").onclick=clearClassTypeMaster;
 }
-function loginAs(u){currentUser=u;$("loginUser").value=u.id;$("loginPin").value="";$("loginStatus").textContent=`${u.name}でログイン中`;$("loginForm").classList.add("hidden");$("loginCompact").classList.remove("hidden");$("loginBox").classList.add("signedin");document.querySelectorAll(".manager-only").forEach(el=>el.classList.toggle("hidden",!isManager()));document.querySelectorAll(".admin-only").forEach(el=>el.classList.toggle("hidden",!isAdmin()));if(!isManager()&&["teachers","recurring"].includes(currentView))showView("rooms");if(!isAdmin()&&currentView==="settings")showView("rooms");$("eventTeacher").disabled=!isManager();if(!isManager())$("eventTeacher").value=currentUser.id;render();}
-function showView(v){currentView=v;document.querySelectorAll(".nav-btn,.view").forEach(el=>el.classList.remove("active"));document.querySelector(`.nav-btn[data-view="${v}"]`)?.classList.add("active");$(v).classList.add("active");$("title").textContent={rooms:"教室使用表",teachers:"講師スケジュール",input:"予定入力",availability:"空き教室検索",month:"講師カレンダー",student:"生徒向け予定",recurring:"基本スケジュール",settings:"設定",share:"共有用まとめ"}[v];$("summaryBar").classList.toggle("hidden",!["rooms","teachers"].includes(v));$("toolbarFilters").classList.toggle("hidden",["input","availability"].includes(v));render();}
+function loginAs(u){currentUser=u;$("loginPin").value="";const guest=isGuest();if(!guest)$("loginUser").value=u.id;$("loginStatus").textContent=guest?"未ログイン":`${u.name}でログイン中`;$("loginForm").classList.toggle("hidden",!guest);$("loginCompact").classList.toggle("hidden",guest);$("loginBox").classList.toggle("signedin",!guest);document.querySelectorAll(".member-only").forEach(el=>el.classList.toggle("hidden",guest));if(guest&&currentView==="input")showView("rooms");document.querySelectorAll(".manager-only").forEach(el=>el.classList.toggle("hidden",!isManager()));document.querySelectorAll(".admin-only").forEach(el=>el.classList.toggle("hidden",!isAdmin()));if(!isManager()&&["teachers","recurring"].includes(currentView))showView("rooms");if(!isAdmin()&&currentView==="settings")showView("rooms");$("eventTeacher").disabled=!isManager();if(!isManager())$("eventTeacher").value=currentUser.id;render();}
+function showView(v){if(v==="input"&&isGuest()){toast("予定の入力はログインしてから行ってください");v="rooms";}currentView=v;document.querySelectorAll(".nav-btn,.view").forEach(el=>el.classList.remove("active"));document.querySelector(`.nav-btn[data-view="${v}"]`)?.classList.add("active");$(v).classList.add("active");$("title").textContent={rooms:"教室使用表",teachers:"講師スケジュール",input:"予定入力",availability:"空き教室検索",month:"講師カレンダー",student:"生徒向け予定",recurring:"基本スケジュール",settings:"設定",share:"共有用まとめ"}[v];$("summaryBar").classList.toggle("hidden",!["rooms","teachers"].includes(v));$("toolbarFilters").classList.toggle("hidden",["input","availability"].includes(v));render();}
 function shiftPeriod(n){const d=new Date($("currentDate").value+"T00:00:00");if(isMonthlyView())d.setMonth(d.getMonth()+n);else d.setDate(d.getDate()+n);$("currentDate").value=ymd(d);syncEventDate($("currentDate").value);render();}
 function renderDateLabel(){const d=new Date($("currentDate").value+"T00:00:00");$("dateLabel").textContent=isMonthlyView()?`${d.getFullYear()}年${d.getMonth()+1}月`:`${d.getMonth()+1}/${d.getDate()}(${weekdays[d.getDay()]})`;}
 function render(){fillSelectors();renderTabs();renderDateLabel();renderStats();renderRooms();renderTeachers();renderConflicts();renderMonth();renderStudentSchedule();renderRecurring();renderFormCheck();renderAvailability();renderMasters();renderShareText();renderSyncStatus();saveLocal();}
@@ -848,20 +861,27 @@ function renderConflicts(){
   const all=conflictsFor().filter(c=>selectedCategory==="all"||categoryForEvent(c.a)===selectedCategory||categoryForEvent(c.b)===selectedCategory);
   all.sort((x,y)=>String(x.a.date+x.a.start).localeCompare(String(y.a.date+y.a.start)));
   const fmt=d=>{const dt=new Date(d+"T00:00:00");return `${dt.getMonth()+1}/${dt.getDate()}(${weekdays[dt.getDay()]})`;};
-  $("conflictList").innerHTML=all.length?all.map(c=>{
+  const skippedHtml=generationSkipped.map(x=>{const e=x.event;return `<div class="warn" style="cursor:pointer" onclick="pickDate('${e.date}')"><b>${fmt(e.date)} 作成できなかった予定（${x.type==="room"?"教室":"講師"}重複）</b><br>${canSeeDetail(e)?`${classType(e.classTypeId).name} ${e.className}`:"使用中"}（${e.start}-${e.end}）<br>相手：${eventLabel(x.other)}（${x.other.start}-${x.other.end}）</div>`;}).join("");
+  $("conflictList").innerHTML=skippedHtml+(all.length?all.map(c=>{
     const who=c.type==="room"?byId(state.rooms,c.a.roomId).name:byId(state.teachers,c.a.teacherId).name;
     return `<div class="warn" style="cursor:pointer" onclick="pickDate('${c.a.date}')"><b>${fmt(c.a.date)} ${c.type==="room"?"教室":"講師"}重複：${who}</b><br>${classType(c.a.classTypeId).name}（${c.a.start}-${c.a.end}）<br>${classType(c.b.classTypeId).name}（${c.b.start}-${c.b.end}）</div>`;
-  }).join(""):`<div class="item">重複はありません。</div>`;
+  }).join(""):skippedHtml?"":`<div class="item">重複はありません。</div>`);
 }
 function renderAvailability(){
   if(!$("availabilityResult"))return;
   const probe={date:$("availDate").value,start:$("availStart").value,end:$("availEnd").value,status:"tentative"};
   if(!probe.date||!probe.start||!probe.end||minutes(probe.start)>=minutes(probe.end)){$("availabilityResult").innerHTML=`<div class="item">日付と時間を指定してください。</div>`;return;}
+  // 最新データを読めていない時は「空き」と言わない
+  if(($("gasUrl").value||"").trim()&&!remoteLoaded){$("availabilityResult").innerHTML=`<div class="warn"><b>空きを判定していません</b><br>最新データを読み込めていません。「読み込み ↓」を押して、読み込めてから検索してください。</div>`;return;}
   const busy=state.events.filter(e=>e.status!=="cancelled"&&overlaps(probe,e)).map(e=>e.roomId);
   const busySet=new Set(busy);
-  const free=state.rooms.filter(r=>r.active&& !busySet.has(r.id));
+  // 基本スケジュールにあるのに、その日の予定がまだ作られていない教室は「未確認」
+  const d=new Date(probe.date+"T00:00:00");
+  const unknownSet=new Set(state.recurringClasses.filter(r=>r.active!==false&&Number(r.weekday)===d.getDay()&&datesForPattern(d.getFullYear(),d.getMonth(),r.weekday,r.weekPattern).includes(probe.date)&&minutes(r.start)<minutes(probe.end)&&minutes(probe.start)<minutes(r.end)&&!state.events.some(e=>e.sourceRecurringClassId===r.id&&e.date===probe.date)).map(r=>r.roomId).filter(id=>!busySet.has(id)));
+  const free=state.rooms.filter(r=>r.active&& !busySet.has(r.id)&&!unknownSet.has(r.id));
   const used=state.rooms.filter(r=>r.active&& busySet.has(r.id));
-  $("availabilityResult").innerHTML=`${free.length?free.map(r=>`<div class="item"><b>${r.name}</b><br>${probe.start}-${probe.end} 空き</div>`).join(""):`<div class="warn">空き教室がありません。</div>`}${used.length?`<div class="item"><b>使用中</b><br>${used.map(r=>r.name).join(" / ")}</div>`:""}`;
+  const unknown=state.rooms.filter(r=>r.active&&unknownSet.has(r.id));
+  $("availabilityResult").innerHTML=`${free.length?free.map(r=>`<div class="item"><b>${r.name}</b><br>${probe.start}-${probe.end} 空き</div>`).join(""):`<div class="warn">空き教室がありません。</div>`}${unknown.length?`<div class="warn"><b>未確認（基本スケジュールあり・予定未作成）</b><br>${unknown.map(r=>r.name).join(" / ")}<br>この月の予定を作成すると判定できます。</div>`:""}${used.length?`<div class="item"><b>使用中</b><br>${used.map(r=>r.name).join(" / ")}</div>`:""}`;
 }
 function teacherMonthMatches(e,teacherId){return e.teacherId===teacherId&&(!$("roomFilter").value||e.roomId===$("roomFilter").value)&&(selectedCategory==="all"||categoryForEvent(e)===selectedCategory);}
 function setTeacherMonthDisplay(mode){$("teacherMonthDisplay").className="panel-b month-display-"+mode;$("monthListButton").setAttribute("aria-pressed",String(mode==="list"));$("monthCalendarButton").setAttribute("aria-pressed",String(mode==="calendar"));}
@@ -925,6 +945,8 @@ function renderStudentMakeupPicker(primary){
 }
 function toggleStudentMakeup(id,on){if(!studentMakeupIds)studentMakeupIds=new Set();if(on)studentMakeupIds.add(id);else studentMakeupIds.delete(id);renderStudentSchedule();}
 window.toggleStudentMakeup=toggleStudentMakeup;
+function mdw(date){const d=new Date(date+"T00:00:00");return `${d.getMonth()+1}/${d.getDate()}(${weekdays[d.getDay()]})`;}
+// 配布物は確定分だけ。仮・体験・振替元が未設定の振替は画面にだけ注意を出し、印刷には載せない。
 function renderStudentSchedule(){
   if(!$("studentSchedule"))return;
   const recurringId=$("studentClass").value;
@@ -936,8 +958,15 @@ function renderStudentSchedule(){
   const months=range==="year"?12:range==="half"?6:3;
   const selectedDate=new Date($("currentDate").value+"T00:00:00");
   const base=range==="year"?schoolYearStart($("currentDate").value):new Date(selectedDate.getFullYear(),selectedDate.getMonth(),1);
-  const lessonEvents=state.events.filter(e=>e.sourceRecurringClassId===recurringId&&e.status!=="cancelled"&&categoryForEvent(e)!=="rental").sort((a,b)=>String(a.date+a.start).localeCompare(String(b.date+b.start)));
-  const makeupEvents=state.events.filter(e=>mkIds.has(e.sourceRecurringClassId)&&e.status!=="cancelled"&&categoryForEvent(e)!=="rental").sort((a,b)=>String(a.date+a.start).localeCompare(String(b.date+b.start)));
+  const byTime=(a,b)=>String(a.date+a.start).localeCompare(String(b.date+b.start));
+  const classEvents=state.events.filter(e=>e.sourceRecurringClassId===recurringId&&categoryForEvent(e)!=="rental");
+  const classIds=new Set(classEvents.map(e=>e.id));
+  const lessonEvents=classEvents.filter(e=>e.status==="confirmed").sort(byTime);
+  const cancelledEvents=classEvents.filter(e=>e.status==="cancelled").sort(byTime);
+  const linkedMakeups=state.events.filter(e=>e.status==="makeup"&&e.makeupForId&&classIds.has(e.makeupForId)).sort(byTime);
+  const unlinkedMakeups=classEvents.filter(e=>e.status==="makeup"&&!(e.makeupForId&&byId(state.events,e.makeupForId).id));
+  const pending=classEvents.filter(e=>(e.status==="tentative"||e.status==="trial")&&inRange(e.date,base,months));
+  const makeupEvents=state.events.filter(e=>mkIds.has(e.sourceRecurringClassId)&&e.status==="confirmed"&&categoryForEvent(e)!=="rental").sort(byTime);
   const teacher=byId(state.teachers,recurring.teacherId).name||"講師未設定";
   const room=byId(state.rooms,recurring.roomId).name||"";
   const classTypeName=classType(recurring.classTypeId).name||"";
@@ -945,8 +974,6 @@ function renderStudentSchedule(){
   for(let i=0;i<months;i++){
     const d0=new Date(base.getFullYear(),base.getMonth()+i,1);
     const y=d0.getFullYear(),m=d0.getMonth();
-    const evs=lessonEvents.filter(e=>{const d=new Date(e.date+"T00:00:00");return d.getFullYear()===y&&d.getMonth()===m;});
-    const mkevs=makeupEvents.filter(e=>{const d=new Date(e.date+"T00:00:00");return d.getFullYear()===y&&d.getMonth()===m;});
     const first=new Date(y,m,1);const offset=first.getDay();const days=new Date(y,m+1,0).getDate();
     let cells=weekdays.map((w,idx)=>`<div class="student-wday ${idx===0?"sun":idx===6?"sat":""}">${w}</div>`).join("");
     for(let c=0;c<offset+days;c++){
@@ -954,22 +981,42 @@ function renderStudentSchedule(){
       if(day<1){cells+=`<div class="student-day"></div>`;continue;}
       const date=`${y}-${String(m+1).padStart(2,"0")}-${String(day).padStart(2,"0")}`;
       const dow=new Date(date+"T00:00:00").getDay();
-      const isP=evs.some(e=>e.date===date);
-      const isM=!isP&&mkevs.some(e=>e.date===date);
-      const mark=isP?`<div class="lesson-mark">${day}</div>`:isM?`<div class="lesson-mark makeup">${day}</div>`:"";
+      const isP=lessonEvents.some(e=>e.date===date);
+      const isMv=!isP&&linkedMakeups.some(e=>e.date===date);
+      const isOff=!isP&&!isMv&&cancelledEvents.some(e=>e.date===date);
+      const isM=!isP&&!isMv&&!isOff&&makeupEvents.some(e=>e.date===date);
+      const mark=isP?`<div class="lesson-mark">${day}</div>`:isMv?`<div class="lesson-mark moved">${day}</div>`:isOff?`<div class="lesson-mark off">休</div>`:isM?`<div class="lesson-mark makeup">${day}</div>`:"";
       cells+=`<div class="student-day ${dow===0?"sun":dow===6?"sat":""}"><b>${day}</b>${mark}</div>`;
     }
     html+=`<div class="student-month"><h3>${y}年${m+1}月</h3><div class="student-grid">${cells}</div></div>`;
   }
-  const legend=`<div class="mk-legend"><span><i class="mk-dot" style="background:var(--accent)"></i>レッスン日</span>${mkIds.size?`<span><i class="mk-dot" style="background:#ef8a3c"></i>振替候補日</span>`:""}</div>`;
-  const list=range==="year"?"":`<div class="student-list"><b>レッスン日</b> ${lessonEvents.filter(e=>inRange(e.date,base,months)).map(e=>`${Number(e.date.slice(5,7))}/${Number(e.date.slice(8,10))}`).join("・")||"未作成"}</div>`;
+  const inR=e=>inRange(e.date,base,months);
+  const hasChanges=cancelledEvents.some(inR)||linkedMakeups.some(inR);
+  const legend=`<div class="mk-legend"><span><i class="mk-dot" style="background:var(--accent)"></i>レッスン日</span>${hasChanges?`<span><i class="mk-dot moved"></i>振替日</span><span><i class="mk-dot off"></i>休講</span>`:""}${mkIds.size?`<span><i class="mk-dot" style="background:#ef8a3c"></i>振替候補日</span>`:""}</div>`;
+  const dayText=e=>{const md=`${Number(e.date.slice(5,7))}/${Number(e.date.slice(8,10))}`;return (e.start!==recurring.start||e.end!==recurring.end)?`${md} ${e.start}-${e.end}`:md;};
+  const list=range==="year"?"":`<div class="student-list"><b>レッスン日</b> ${lessonEvents.filter(inR).map(dayText).join("・")||"確定した日はまだありません"}</div>`;
+  // 休講と振替は「元の日 → 新しい日・時間・会場」で並べる
+  const origins=new Map();
+  cancelledEvents.filter(inR).forEach(e=>origins.set(e.id,e));
+  linkedMakeups.filter(inR).forEach(m=>{const o=byId(state.events,m.makeupForId);if(o.id)origins.set(o.id,o);});
+  const changeLines=[...origins.values()].sort(byTime).map(o=>{
+    const moves=linkedMakeups.filter(m=>m.makeupForId===o.id);
+    const from=`${mdw(o.date)} ${o.start}${o.status==="cancelled"?" 休講":""}`;
+    if(!moves.length)return `${from}`;
+    return moves.map(m=>`${from} → <b>${mdw(m.date)} ${m.start}-${m.end} ${byId(state.rooms,m.roomId).name||""}</b>`).join("<br>");
+  });
+  const changeList=changeLines.length?`<div class="student-makeup-list"><b>休講・振替</b><br>${changeLines.join("<br>")}</div>`:"";
   let mkList="";
   if(mkIds.size){
-    const inr=makeupEvents.filter(e=>inRange(e.date,base,months));
-    const txt=inr.map(e=>{const r=byId(state.rooms,e.roomId).name||"";const wd=weekdays[new Date(e.date+"T00:00:00").getDay()];return `${Number(e.date.slice(5,7))}/${Number(e.date.slice(8,10))}(${wd}) ${r} ${e.start}`;}).join(" ・ ")||"なし";
+    const inr=makeupEvents.filter(inR);
+    const txt=inr.map(e=>{const r=byId(state.rooms,e.roomId).name||"";return `${mdw(e.date)} ${r} ${e.start}`;}).join(" ・ ")||"なし";
     mkList=`<div class="student-makeup-list"><b style="color:#b45f0f">振替候補日</b> ${txt}</div>`;
   }
-  $("studentSchedule").innerHTML=`<div class="student-sheet range-${range}"><div class="student-title"><div><h2>${recurring.className}</h2><p>${classTypeName} / ${teacher} / ${room}</p></div><p>${recurring.start}-${recurring.end}</p></div>${legend}<div class="student-calendars">${html}</div>${list}${mkList}</div>`;
+  const notes=[];
+  if(pending.length)notes.push(`仮・体験のままの日が${pending.length}日あります（${pending.slice(0,6).map(e=>mdw(e.date)).join("、")}${pending.length>6?" ほか":""}）。配布物には載せていません。確定にすると載ります。`);
+  if(unlinkedMakeups.length)notes.push(`振替元が選ばれていない振替が${unlinkedMakeups.length}件あります（${unlinkedMakeups.slice(0,4).map(e=>mdw(e.date)).join("、")}）。予定入力で「振替元」を選ぶと配布物に載ります。`);
+  const noteHtml=notes.length?`<div class="warn screen-only">${notes.join("<br>")}</div>`:"";
+  $("studentSchedule").innerHTML=`${noteHtml}<div class="student-sheet range-${range}"><div class="student-title"><div><h2>${recurring.className}</h2><p>${classTypeName} / ${teacher} / ${room}</p></div><p>${recurring.start}-${recurring.end}</p></div>${legend}<div class="student-calendars">${html}</div>${list}${changeList}${mkList}</div>`;
 }
 function schoolYearStart(dateStr){const d=new Date(dateStr+"T00:00:00");const y=d.getMonth()>=3?d.getFullYear():d.getFullYear()-1;return new Date(y,3,1);}
 function inRange(dateStr,start,months){const d=new Date(dateStr+"T00:00:00");const end=new Date(start.getFullYear(),start.getMonth()+months,1);return d>=start&&d<end;}
@@ -1454,11 +1501,23 @@ function renderFormCheck(){
   const {room,teacher}=formConflicts(formEvent());
   $("formCheck").innerHTML=`<div class="${room.length?"warn":"item"}"><b>${room.length?"教室重複あり":"教室OK"}</b><br>${room.length?room.map(eventLabel).join(" / "):"同じ教室の重複はありません。"}</div><div class="${teacher.length?"warn":"item"}"><b>${teacher.length?"講師重複あり":"講師OK"}</b><br>${teacher.length?teacher.map(eventLabel).join(" / "):"同じ講師の重複はありません。"}</div>`;
 }
-function formEvent(){return {id:$("eventId").value||uid(),date:$("eventDate").value,start:$("eventStart").value,end:$("eventEnd").value,roomId:$("eventRoom").value,teacherId:$("eventTeacher").value,categoryId:$("eventCategory").value,classTypeId:$("eventClassType").value,status:$("eventStatus").value,className:$("eventClassName").value,memo:$("eventMemo").value};}
-function clearForm(force=false){if(!force&&!allowEventFormReplacement())return false;$("eventId").value="";$("formTitle").textContent="予定入力";$("eventDate").value=$("currentDate").value;$("eventStart").value="10:00";$("eventEnd").value="11:10";$("eventStatus").value="tentative";$("eventClassName").value="";$("eventMemo").value="";if(!isManager())$("eventTeacher").value=currentUser.id;renderFormCheck();captureEventForm();return true;}
-function editEvent(id){const e=byId(state.events,id);if(!canSeeDetail(e)){toast("他講師の予定詳細は表示しません");return}if(!allowEventFormReplacement())return;showView("input");$("eventId").value=e.id;$("formTitle").textContent="予定編集";$("eventDate").value=e.date;$("eventRoom").value=e.roomId;$("eventStart").value=e.start;$("eventEnd").value=e.end;$("eventTeacher").value=e.teacherId;$("eventCategory").value=categoryForEvent(e);fillClassTypeSelectors();$("eventClassType").value=e.classTypeId;$("eventStatus").value=e.status;$("eventClassName").value=e.className||"";$("eventMemo").value=e.memo||"";renderFormCheck();captureEventForm();}
-function saveEvent(){if(syncBusy)return toast("通信中です。少し待ってから操作してください");const form=formEvent();const e={...byId(state.events,form.id),...form};if(!e.date)return toast("日付を選んでください");if(!e.roomId)return toast("教室を選んでください");if(!e.teacherId)return toast("講師を選んでください");if(!e.classTypeId)return toast("クラス種別を選んでください");if(!isManager()&&e.teacherId!==currentUser.id)return toast("自分の予定だけ保存できます");if(minutes(e.start)>=minutes(e.end))return toast("終了時刻を開始より後にしてください");const {room:roomConf,teacher:teacherConf}=formConflicts(e);if(roomConf.length||teacherConf.length){const lines=[...roomConf.map(x=>`教室重複：${eventLabel(x)}`),...teacherConf.map(x=>`講師重複：${eventLabel(x)}`)];if(!confirm(`重複があります。\n${lines.join("\n")}\nこのまま保存しますか？`))return;}const i=state.events.findIndex(x=>x.id===e.id);touchRecord(e);if(i>=0)state.events[i]=e;else state.events.push(e);$("eventId").value=e.id;$("formTitle").textContent="予定編集";captureEventForm();markDirty();saveLocal();render();toastLocalResult("予定を保存しました（端末内・共有は保存↑で）");}
-function deleteEvent(){const id=$("eventId").value;if(!id)return;if(syncBusy)return toast("通信中です。少し待ってから操作してください");const e=byId(state.events,id);if(!isManager()&&e.teacherId!==currentUser.id)return toast("自分の予定だけ削除できます");const label=`${e.date} ${e.start}-${e.end} ${eventLabel(e)}`;if(!confirm(`この予定を削除します。\n${label}\nよろしいですか？`))return;state.events=state.events.filter(x=>x.id!==id);clearForm(true);markDirty();saveLocal();render();toastLocalResult("削除しました");}
+function formEvent(){return {id:$("eventId").value||uid(),date:$("eventDate").value,start:$("eventStart").value,end:$("eventEnd").value,roomId:$("eventRoom").value,teacherId:$("eventTeacher").value,categoryId:$("eventCategory").value,classTypeId:$("eventClassType").value,status:$("eventStatus").value,makeupForId:$("eventStatus").value==="makeup"?$("eventMakeupFor").value:"",className:$("eventClassName").value,memo:$("eventMemo").value};}
+// 振替の元になる休講予定の候補（前後120日・自分が詳細を見られる予定だけ）
+function fillMakeupForOptions(selected){
+  const field=$("makeupForField"),sel=$("eventMakeupFor");if(!field||!sel)return;
+  const show=$("eventStatus").value==="makeup";field.classList.toggle("hidden",!show);
+  const keep=selected!==undefined?selected:sel.value;
+  const center=new Date(($("eventDate").value||ymd(new Date()))+"T00:00:00");const span=120*86400000;
+  const cands=state.events.filter(e=>e.status==="cancelled"&&e.id!==$("eventId").value&&canSeeDetail(e)&&Math.abs(new Date(e.date+"T00:00:00")-center)<=span).sort((a,b)=>String(a.date+a.start).localeCompare(String(b.date+b.start)));
+  const linked=keep&&!cands.some(e=>e.id===keep)?byId(state.events,keep):null;
+  const all=linked&&linked.id?[linked,...cands]:cands;
+  sel.innerHTML=`<option value="">（選んでいません）</option>`+all.map(e=>`<option value="${e.id}">${mdw(e.date)} ${e.start} ${byId(state.rooms,e.roomId).name||""} ${classType(e.classTypeId).name||""} ${e.className||""}</option>`).join("");
+  sel.value=all.some(e=>e.id===keep)?keep:"";
+}
+function clearForm(force=false){if(!force&&!allowEventFormReplacement())return false;$("eventId").value="";$("formTitle").textContent="予定入力";$("eventDate").value=$("currentDate").value;$("eventStart").value="10:00";$("eventEnd").value="11:10";$("eventStatus").value="tentative";fillMakeupForOptions("");$("eventClassName").value="";$("eventMemo").value="";if(!isManager()&&currentUser)$("eventTeacher").value=currentUser.id;renderFormCheck();captureEventForm();return true;}
+function editEvent(id){const e=byId(state.events,id);if(!canSeeDetail(e)){toast("他講師の予定詳細は表示しません");return}if(!allowEventFormReplacement())return;showView("input");$("eventId").value=e.id;$("formTitle").textContent="予定編集";$("eventDate").value=e.date;$("eventRoom").value=e.roomId;$("eventStart").value=e.start;$("eventEnd").value=e.end;$("eventTeacher").value=e.teacherId;$("eventCategory").value=categoryForEvent(e);fillClassTypeSelectors();$("eventClassType").value=e.classTypeId;$("eventStatus").value=e.status;fillMakeupForOptions(e.makeupForId||"");$("eventClassName").value=e.className||"";$("eventMemo").value=e.memo||"";renderFormCheck();captureEventForm();}
+function saveEvent(){if(isGuest())return toast("予定の入力はログインしてから行ってください");if(syncBusy)return toast("通信中です。少し待ってから操作してください");const form=formEvent();const e={...byId(state.events,form.id),...form};if(!e.date)return toast("日付を選んでください");if(!e.roomId)return toast("教室を選んでください");if(!e.teacherId)return toast("講師を選んでください");if(!e.classTypeId)return toast("クラス種別を選んでください");if(!isManager()&&e.teacherId!==currentUser.id)return toast("自分の予定だけ保存できます");if(minutes(e.start)>=minutes(e.end))return toast("終了時刻を開始より後にしてください");const {room:roomConf,teacher:teacherConf}=formConflicts(e);if(roomConf.length||teacherConf.length){renderFormCheck();return toast(`${roomConf.length?"同じ教室":"同じ講師"}の予定と時間が重なるため保存できません。入力内容はそのままです。時間・教室・講師を変えるか、相手の予定を休講にしてください`);}const i=state.events.findIndex(x=>x.id===e.id);touchRecord(e);if(i>=0)state.events[i]=e;else state.events.push(e);$("eventId").value=e.id;$("formTitle").textContent="予定編集";captureEventForm();markDirty();saveLocal();render();toastLocalResult("予定を保存しました（端末内・共有は保存↑で）");}
+function deleteEvent(){const id=$("eventId").value;if(!id)return;if(isGuest())return toast("ログインしてください");if(syncBusy)return toast("通信中です。少し待ってから操作してください");const e=byId(state.events,id);if(!isManager()&&e.teacherId!==currentUser.id)return toast("自分の予定だけ削除できます");const label=`${e.date} ${e.start}-${e.end} ${eventLabel(e)}`;if(!confirm(`この予定を削除します。\n${label}\nよろしいですか？`))return;state.events=state.events.filter(x=>x.id!==id);clearForm(true);markDirty();saveLocal();render();toastLocalResult("削除しました");}
 function saveRecurring(){
   if(editingBlocked())return;
   const id=$("recurringId").value||uid();
@@ -1467,11 +1526,20 @@ function saveRecurring(){
   const r={...current,id,className:$("recurringName").value||suggestClassName(),weekPattern:$("recurringPattern").value,weekday:Number($("recurringWeekday").value),roomId:$("recurringRoom").value,teacherId:$("recurringTeacher").value,classTypeId,categoryId:classType(classTypeId).categoryId,start:$("recurringStart").value,end:$("recurringEnd").value,active:current.active!==false};
   if(!r.roomId||!r.classTypeId)return toast("教室とクラス種別を選んでください");
   if(!r.start||!r.end||minutes(r.start)>=minutes(r.end))return toast("終了時刻を開始より後にしてください");
+  const clash=recurringConflicts(r);
+  if(clash.length){const c=clash[0];return toast(`${c.type==="room"?"同じ教室":"同じ講師"}の基本スケジュール「${c.other.className}」（${weekdays[c.other.weekday]} ${c.other.start}-${c.other.end}）と重なるため保存できません`);}
   touchRecord(r);
   const i=state.recurringClasses.findIndex(x=>x.id===id);
   if(i>=0)state.recurringClasses[i]=r;else state.recurringClasses.push(r);
   $("recurringId").value=id;
   markDirty();saveLocal();render();toastLocalResult("基本スケジュールを保存しました");
+}
+// 曜日・週・時間が重なり、教室か講師が同じ有効な基本スケジュールを返す。
+function recurringConflicts(r){
+  if(r.active===false)return [];
+  const weeks=new Set(patternWeeks(r.weekPattern));
+  return state.recurringClasses.filter(x=>x.id!==r.id&&x.active!==false&&Number(x.weekday)===Number(r.weekday)&&patternWeeks(x.weekPattern).some(w=>weeks.has(w))&&minutes(x.start)<minutes(r.end)&&minutes(r.start)<minutes(x.end))
+    .flatMap(x=>[...(x.roomId===r.roomId?[{type:"room",other:x}]:[]),...(x.teacherId&&x.teacherId===r.teacherId?[{type:"teacher",other:x}]:[])]);
 }
 function newRecurring(){if(editingBlocked())return;$("recurringId").value="";$("recurringName").value="";$("recurringName").focus();}
 function editRecurring(id){const r=byId(state.recurringClasses,id);$("recurringId").value=r.id;$("recurringName").value=r.className;$("recurringPattern").value=r.weekPattern;$("recurringWeekday").value=r.weekday;$("recurringRoom").value=r.roomId;$("recurringTeacher").value=r.teacherId;$("recurringClassType").value=r.classTypeId;$("recurringStart").value=r.start;$("recurringEnd").value=r.end;if(recurringViewMode==="grid")setRecurringView("list");$("recurringFormPanel").scrollIntoView({behavior:"smooth"});}
@@ -1495,11 +1563,14 @@ function rebuildEvents(){
   generateEventsForRange(rangeStart,12);
   toast(`予定を作り直しました（対象期間の仮${removed}件を更新・それ以外は保持）`);
 }
-function generateEventsForRange(base,months){if(editingBlocked())return;let count=0;for(let i=0;i<months;i++){const d=new Date(base.getFullYear(),base.getMonth()+i,1);state.recurringClasses.filter(r=>r.active!==false).forEach(r=>datesForPattern(d.getFullYear(),d.getMonth(),r.weekday,r.weekPattern).forEach(date=>{const autoId="auto_"+encodeURIComponent(r.id)+"_"+date;const exists=state.events.some(e=>e.id===autoId||(e.sourceRecurringClassId===r.id&&e.date===date));if(exists)return;state.events.push({id:autoId,date,start:r.start,end:r.end,roomId:r.roomId,teacherId:r.teacherId,categoryId:r.categoryId||classType(r.classTypeId).categoryId,classTypeId:r.classTypeId,status:"tentative",className:r.className,memo:"",sourceRecurringClassId:r.id,updatedAt:new Date().toISOString()});count++;}));}markDirty();saveLocal();render();toastLocalResult(`${count}件作成しました`);}
+let generationSkipped=[];
+function generateEventsForRange(base,months){if(editingBlocked())return;let count=0;const skipped=[];for(let i=0;i<months;i++){const d=new Date(base.getFullYear(),base.getMonth()+i,1);state.recurringClasses.filter(r=>r.active!==false).forEach(r=>datesForPattern(d.getFullYear(),d.getMonth(),r.weekday,r.weekPattern).forEach(date=>{const autoId="auto_"+encodeURIComponent(r.id)+"_"+date;const exists=state.events.some(e=>e.id===autoId||(e.sourceRecurringClassId===r.id&&e.date===date));if(exists)return;const next={id:autoId,date,start:r.start,end:r.end,roomId:r.roomId,teacherId:r.teacherId,categoryId:r.categoryId||classType(r.classTypeId).categoryId,classTypeId:r.classTypeId,status:"tentative",className:r.className,memo:"",sourceRecurringClassId:r.id,updatedAt:new Date().toISOString()};const c=formConflicts(next);if(c.room.length||c.teacher.length){skipped.push({event:next,type:c.room.length?"room":"teacher",other:(c.room[0]||c.teacher[0])});return;}state.events.push(next);count++;}));}generationSkipped=skipped;markDirty();saveLocal();render();toastLocalResult(`${count}件作成しました${skipped.length?`（${skipped.length}件は重複のため作らず、重複一覧に表示）`:""}`);}
 function datesForPattern(y,m,weekday,pattern){const target=patternWeeks(pattern);const out=[];for(let d=1;d<=31;d++){const dt=new Date(y,m,d);if(dt.getMonth()!==m)break;if(dt.getDay()===Number(weekday)){const nth=Math.floor((d-1)/7)+1;if(target.includes(nth))out.push(ymd(dt));}}return out;}
 function pickDate(date){$("currentDate").value=date;syncEventDate(date);showView("rooms");}
 function busyBtn(btn,label){const orig=btn.textContent;btn.dataset.orig=orig;btn.disabled=true;btn.textContent=label;return()=>{btn.disabled=false;btn.textContent=btn.dataset.orig||orig;};}
 let syncBusy=false;
+// この画面を開いてから、共有データの読み込みか保存に成功したか
+let remoteLoaded=false;
 async function fetchJson(url,opts){const ctl=new AbortController();const limitSec=opts?.method==="POST"?60:20;const t=setTimeout(()=>ctl.abort(),limitSec*1000);try{const res=await fetch(url,{...(opts||{}),signal:ctl.signal});return await res.json();}catch(e){if(e.name==="AbortError")throw new Error(`タイムアウト（${limitSec}秒）。`+"通信状況を確認してください");throw e;}finally{clearTimeout(t);}}
 function validRemoteData(d){return d&&Array.isArray(d.teachers)&&d.teachers.length>0&&Array.isArray(d.rooms)&&d.rooms.length>0&&SYNC_COLLECTIONS.every(key=>Array.isArray(d[key])&&d[key].every(r=>r&&typeof r.id==="string"&&r.id)&&new Set(d[key].map(r=>r.id)).size===d[key].length);}
 async function loadRemote(auto,btn){
@@ -1511,7 +1582,7 @@ async function loadRemote(auto,btn){
     const data=await fetchJson(url);
     if(!data.ok)throw new Error(data.error==="store_empty"?"スプレッドシートが空です（初回は管理者が保存↑してください）":(data.error||"load failed"));
     if(!validRemoteData(data.data))throw new Error("受信データが空か壊れています。読み込みを中止しました（このまま保存↑しないでください）");
-    state=data.data;rememberSyncBase(state,url);clearBulkReplaced();lastSyncError=null;clearDirty();saveLocal();render();
+    state=data.data;remoteLoaded=true;rememberSyncBase(state,url);clearBulkReplaced();lastSyncError=null;clearDirty();saveLocal();render();
     toast(auto?"✓ 最新データを読み込みました":"✓ 読み込みました");
   }catch(e){lastSyncError=(auto?"自動読み込みに失敗: ":"読み込みに失敗: ")+e.message;renderSyncStatus();toast(lastSyncError);}
   finally{syncBusy=false;if(done)done();}
@@ -1546,6 +1617,10 @@ function mergeRemoteState(local,remote,baseline){
   SYNC_COLLECTIONS.forEach(key=>merged[key]=mergeById(local[key],remote[key],baseline[key],labels[key]));
   return merged;
 }
+// 保存先にまだ無い重複（今回の保存で新しく生まれる重複）だけを返す。既存の重複は止めない。
+function conflictKey(c){return [c.type,...[c.a.id,c.b.id].sort()].join("|");}
+function newConflicts(events,remoteEvents){const before=new Set(conflictsFor(remoteEvents||[]).map(conflictKey));return conflictsFor(events||[]).filter(c=>!before.has(conflictKey(c)));}
+function fmtConflict(c){const e=c.a;return `${e.date} ${c.a.start}-${c.a.end}と${c.b.start}-${c.b.end}の${c.type==="room"?`教室（${byId(state.rooms,e.roomId).name||""}）`:"講師"}`;}
 async function saveRemote(btn){
   const url=$("gasUrl").value.trim();if(!url)return toast("GAS URLを設定してください");
   if(syncBusy)return;
@@ -1565,6 +1640,11 @@ async function saveRemote(btn){
         candidate=mergeRemoteState(candidate,cur.data,syncBase.data);
       }
       base=cur.data.updatedAt;
+      const added=newConflicts(candidate.events,cur.data.events);
+      if(added.length&&!isBulkReplaced()){
+        const c=added[0];
+        throw new Error(`${fmtConflict(c)}が重なるため保存しませんでした（他の端末が先に保存した予定と重複${added.length>1?`ほか${added.length-1}件`:""}）。未共有の変更は保持しています。読み込みはせず、重複一覧で時間・教室を直してから保存↑してください`);
+      }
       const removed=SYNC_COLLECTIONS.reduce((sum,key)=>{const kept=new Set(candidate[key].map(r=>r.id));return sum+cur.data[key].filter(r=>!kept.has(r.id)).length;},0);
       const allEventsGone=!candidate.events.length&&cur.data.events.length>0;
       if(((removed>0&&isBulkReplaced())||removed>=LARGE_REMOVAL||allEventsGone)&&!confirm(`この保存で共有データから${removed}件が消えます（他の端末で追加された予定も含む場合があります）。復元・初期化・作り直しの結果として意図したものなら続けてください。保存しますか？`))throw new Error("保存を中止しました。未共有の変更は保持しています");
@@ -1580,7 +1660,7 @@ async function saveRemote(btn){
       throw new Error(data.error||"save failed");
     }
     if(!data.savedAt)throw new Error("保存結果の版を確認できません。未共有の変更を保持しています");
-    candidate.updatedAt=data.savedAt;state=candidate;rememberSyncBase(state,url);clearBulkReplaced();
+    candidate.updatedAt=data.savedAt;state=candidate;remoteLoaded=true;rememberSyncBase(state,url);clearBulkReplaced();
     lastSyncError=null;clearDirty();saveLocal();render();
     toast("✓ スプレッドシートに保存しました");
   }catch(e){lastSyncError="保存に失敗: "+e.message;renderSyncStatus();toast(lastSyncError);}
