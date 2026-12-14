@@ -25,6 +25,8 @@
   .login input,.login select{width:100%;border:0;border-radius:7px;padding:9px;background:#fff;color:#1c211d}
   .login button{width:100%;margin-top:9px;border:0;border-radius:7px;padding:9px;background:#fff;color:#3d2b22;font-weight:800}
   .login.signedin{padding:8px 10px}
+  .login-note{font-size:11px;color:#d7e3db;margin:8px 0 0;line-height:1.5}
+  #googleBtn{min-height:44px;display:flex;justify-content:center;align-items:center}
   .login-compact{display:flex;align-items:center;justify-content:space-between;gap:8px}
   .login-compact .who{font-size:13px;font-weight:800;color:#fff}
   .quick-sync{display:flex;gap:6px;margin:10px 2px 4px}
@@ -187,15 +189,11 @@
     <div class="brand">教室カレンダー</div>
     <div class="login" id="loginBox">
       <div id="loginForm">
-        <label>利用者</label>
-        <select id="loginUser"></select>
-        <label>PIN</label>
-        <input id="loginPin" inputmode="numeric" placeholder="0000">
-        <button id="btnLogin">ログイン</button>
+        <div id="googleBtn"></div>
+        <p class="login-note" id="loginNote">講師名簿に登録したGoogleアカウントでログインします</p>
       </div>
       <div id="loginCompact" class="login-compact hidden">
         <span class="who" id="loginStatus">未ログイン</span>
-        <button class="switch" id="btnSwitchUser">切替</button>
         <button class="switch" id="btnLogout">ログアウト</button>
       </div>
     </div>
@@ -219,7 +217,7 @@
       <button class="nav-btn admin-only" data-view="settings">設定</button>
       <button class="nav-btn" data-view="share">共有用まとめ</button>
     </nav>
-    <div class="side-note">MVP版 <b>build 1214a</b>（講師22人）。GAS URLを設定するとスプレッドシートに保存します。</div>
+    <div class="side-note"><b>build 1215g</b>（Googleログイン試験版）。登録したGoogleアカウントでログインして使います。</div>
   </aside>
 
   <main>
@@ -460,8 +458,8 @@
             <div class="panel-b">
               <input type="hidden" id="masterTeacherId">
               <div class="field"><label>名前</label><input id="masterTeacherName" placeholder="講師名"></div>
-              <div class="field"><label>PIN（変更時のみ）</label><input id="masterTeacherPin" inputmode="numeric" maxlength="4" placeholder="4桁"></div>
-              <div class="field"><label>ロール</label><select id="masterTeacherRole"><option value="teacher">teacher</option><option value="scheduler">scheduler</option><option value="admin">admin</option></select></div>
+              <div class="field"><label>Googleメール（ログイン用）</label><input id="masterTeacherEmail" type="email" autocomplete="off" autocapitalize="off" placeholder="例 name@gmail.com"></div>
+              <div class="field"><label>役割</label><select id="masterTeacherRole"><option value="teacher">講師（自分の予定だけ）</option><option value="scheduler">スケジュール担当（全予定）</option><option value="admin">管理者（全部・名簿も）</option></select></div>
               <label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input type="checkbox" id="masterTeacherActive" checked> 有効</label>
               <div class="row-actions">
                 <button class="primary" id="btnSaveTeacherMaster">保存</button>
@@ -516,15 +514,17 @@
 <script>
 const STORE_KEY="classroom-calendar-mvp-v7";
 const URL_KEY="classroom-calendar-gas-url";
-const TOKEN_KEY="classroom-calendar-save-token";
+const SESSION_KEY="classroom-calendar-session";
+const OWNER_KEY="classroom-calendar-owner";
+// 以前のPIN版・合言葉版が端末に残した値（起動時に消す）
+const OLD_KEYS=["classroom-calendar-save-token","classroom-calendar-login"];
 const DIRTY_KEY="classroom-calendar-dirty";
 const SYNC_BASE_KEY="classroom-calendar-sync-base";
 const BULK_KEY="classroom-calendar-bulk-replaced";
 const SYNC_COLLECTIONS=["events","recurringClasses","teachers","rooms","classTypes","categories"];
-const DEFAULT_GAS_URL="https://script.google.com/macros/s/AKfycbxwdMiFwI3cUstSHlPMKRXdKo7T-Bf5az9Kup8-D5MPXBP5lGlI-z0qHjd2eacOKExHiA/exec";
-const ADMIN_PIN="1125";
-const SCHED_PIN="7015";
-const TEACHER_PINS=["8459", "7549", "7144", "1796", "5941", "2130", "3497", "1973", "6788", "6726", "4890", "4304", "1430", "4273", "6673", "8565", "1950", "6418", "4313", "5907", "9328", "8130"];
+// 保存先（試験用GASのURL）とGoogleログインのクライアントID。試験の準備ができたら入れる。
+const DEFAULT_GAS_URL="";
+const GOOGLE_CLIENT_ID="";
 const timeRows=["09:00","09:30","10:00","10:30","11:00","11:30","12:00","12:30","13:00","13:30","14:00","14:30","15:00","15:30","16:00","16:30","17:00","17:30","18:00","18:30","19:00","19:30","20:00"];
 const weekdays=["日","月","火","水","木","金","土"];
 const statuses={tentative:"仮",confirmed:"確定",cancelled:"休講",makeup:"振替",trial:"体験"};
@@ -540,13 +540,58 @@ function patternLabel(p){return (PATTERNS[p]||PATTERNS.first_third).label;}
 function patternShort(p){return (PATTERNS[p]||PATTERNS.first_third).short;}
 function patternWeeks(p){return (PATTERNS[p]||PATTERNS.first_third).weeks;}
 let currentUser=null;
-const LOGIN_KEY="classroom-calendar-login";
 // 未ログイン時の利用者。画面上はすべて「使用中」表示で、予定の入力はできない。
 const GUEST={id:"__guest",name:"未ログイン",role:"viewer"};
 function isGuest(){return !currentUser||currentUser.id===GUEST.id;}
-function rememberLogin(id){try{if(id)localStorage.setItem(LOGIN_KEY,id);else localStorage.removeItem(LOGIN_KEY);}catch(e){}}
-// 開いただけで管理者にならない。この端末でPINログインした利用者だけを復元する。
-function restoreLogin(){let id="";try{id=localStorage.getItem(LOGIN_KEY)||"";}catch(e){}const u=(state.teachers||[]).find(t=>t.id===id&&t.active!==false);loginAs(u||GUEST);}
+// ログイン鍵は保存先（GAS）が発行し、この端末に覚える。役割は毎回GASが講師名簿で確かめる。
+let session=loadSession();
+function loadSession(){try{const s=JSON.parse(localStorage.getItem(SESSION_KEY)||"null");if(s&&s.token&&s.me&&s.url&&Date.parse(s.expiresAt)>Date.now())return s;}catch(e){}return null;}
+function saveSession(s){session=s;try{if(s)localStorage.setItem(SESSION_KEY,JSON.stringify(s));else localStorage.removeItem(SESSION_KEY);}catch(e){}}
+function gasUrl(){return (($("gasUrl")&&$("gasUrl").value)||"").trim();}
+function hasSession(){return !!(session&&session.url===gasUrl());}
+// 開いただけで管理者にならない。この端末でGoogleログインした利用者だけを復元する。
+function restoreLogin(){if(session&&!hasSession())saveSession(null);loginAs(hasSession()?session.me:GUEST);if(isGuest())loadGoogleScript();}
+function api(action,extra){return fetchJson(gasUrl(),{method:"POST",body:JSON.stringify({action,session:session?session.token:"",...(extra||{})})});}
+const AUTH_ERRORS=["auth_required","session_expired","not_staff"];
+function authErrorMessage(data){return data.error==="not_staff"?`このGoogleアカウント（${data.email||""}）は講師名簿に登録されていません。管理者に連絡してください`:"ログインの期限が切れました。Googleでログインし直してください（未共有の変更はこの端末に残っています）";}
+// ログインが切れても未共有の変更は消さない。同じ人がログインし直せば保存↑できる。
+function dropSession(){saveSession(null);loginAs(GUEST);loadGoogleScript();}
+function emptyState(){return {teachers:[],rooms:[],categories:[],classTypes:[],recurringClasses:[],events:[],updatedAt:""};}
+// 別の人がこの端末でログインする時・ログアウト時に、前の人のデータを端末から消す。
+function wipeLocalData(){state=emptyState();syncBase=null;localDirty=false;remoteLoaded=false;[STORE_KEY,SYNC_BASE_KEY,DIRTY_KEY,BULK_KEY].forEach(k=>{try{localStorage.removeItem(k);}catch(e){}});fillSelectors();render();renderSyncStatus();}
+let googleReady=false;
+function setupGoogle(){
+  if(googleReady)return;const gid=window.google&&window.google.accounts&&window.google.accounts.id;if(!gid)return;
+  if(!GOOGLE_CLIENT_ID){$("loginNote").textContent="Googleログインの設定（クライアントID）がまだです";return;}
+  gid.initialize({client_id:GOOGLE_CLIENT_ID,callback:onGoogleCredential});
+  gid.renderButton($("googleBtn"),{type:"standard",theme:"outline",size:"large",text:"signin_with",shape:"pill",locale:"ja"});
+  googleReady=true;
+}
+function loadGoogleScript(){
+  if(window.google&&window.google.accounts){setupGoogle();return;}
+  if(document.getElementById("gsiScript"))return;
+  const el=document.createElement("script");el.id="gsiScript";el.src="https://accounts.google.com/gsi/client";el.async=true;el.onload=setupGoogle;
+  el.onerror=()=>{el.remove();$("loginNote").textContent="Googleログインを読み込めませんでした。通信を確認して開き直してください";};
+  document.head.appendChild(el);
+}
+async function onGoogleCredential(resp){
+  const url=gasUrl();if(!url)return toast("保存先（GAS URL）が設定されていません");
+  try{
+    const data=await fetchJson(url,{method:"POST",body:JSON.stringify({action:"login",idToken:resp&&resp.credential})});
+    if(!data.ok)throw new Error(data.error==="not_staff"?authErrorMessage(data):data.error==="bad_id_token"?"Googleのログインを確かめられませんでした。もう一度お試しください":data.error==="server_not_configured"?"保存先の設定（クライアントID）が済んでいません。管理者に連絡してください":(data.error||"login failed"));
+    let prevOwner="";try{prevOwner=localStorage.getItem(OWNER_KEY)||"";}catch(e){}
+    if(prevOwner&&prevOwner!==data.me.id){
+      if(isDirty()&&!confirm("この端末には前にログインしていた人の未共有の変更があります。ログインするとその変更は消えます。続けますか？"))return;
+      wipeLocalData();
+    }
+    try{localStorage.setItem(OWNER_KEY,data.me.id);}catch(e){}
+    saveSession({url,token:data.session,expiresAt:data.expiresAt,me:data.me});
+    loginAs(data.me);
+    if(isDirty())toast(`${data.me.name}でログインしました。未共有の変更があります。「保存 ↑」を押してください`);
+    else await loadRemote(true);
+  }catch(e){toast("ログインに失敗: "+e.message);}
+}
+window.onGoogleCredential=onGoogleCredential;
 let currentView="rooms";
 let roomsMode="day";
 function isMonthlyView(){return currentView==="month"||currentView==="student"||(currentView==="rooms"&&roomsMode==="month");}
@@ -554,14 +599,14 @@ let selectedCategory="all";
 const LARGE_REMOVAL=10;
 const EVENT_FORM_FIELDS=["eventId","eventDate","eventRoom","eventStart","eventEnd","eventTeacher","eventCategory","eventClassType","eventStatus","eventMakeupFor","eventClassName","eventMemo"];
 let eventFormBaseline=null,eventFormTouched=false;
-let state=loadLocal()||seedData();
+let state=loadLocal()||emptyState();
 let syncBase=loadSyncBase();
 // 別タブの共有保存で、このタブの未共有判定を消さない。
 let localDirty=false;try{localDirty=localStorage.getItem(DIRTY_KEY)==="1";}catch(e){}
 
 function seedData(){
-  const teachers=[{id:"admin",name:"管理者",pin:ADMIN_PIN,role:"admin",active:true},{id:"sched",name:"スケジュール管理",pin:SCHED_PIN,role:"scheduler",active:true},
-    ..."吉田,健太郎,芳美,白川,嶋根,恵子,麗香,大木,庄太,泉,みき,朋子,じゅん,あつこ,千尋,亜希子,南,英子,森,外山,河田,山崎".split(",").map((name,i)=>({id:"t"+(i+1),name,pin:TEACHER_PINS[i],role:"teacher",active:true}))];
+  const teachers=[{id:"admin",name:"管理者",role:"admin",active:true},{id:"sched",name:"スケジュール管理",role:"scheduler",active:true},
+    ..."吉田,健太郎,芳美,白川,嶋根,恵子,麗香,大木,庄太,泉,みき,朋子,じゅん,あつこ,千尋,亜希子,南,英子,森,外山,河田,山崎".split(",").map((name,i)=>({id:"t"+(i+1),name,role:"teacher",active:true}))];
   const rooms=["横浜","上大岡","町田","木曽","平塚","茅ヶ崎","阪東橋","青葉台(大成)","青葉台(白猫屋)","長津田","藤沢","東戸塚","永山","町田森野","にこにこはうす"].map((name,i)=>({id:"r"+(i+1),name,area:name,rentable:i===0,active:true}));
   const categories=[{id:"music",name:"音楽"},{id:"english",name:"英会話"},{id:"health",name:"健康"},{id:"rental",name:"レンタル"}];
   const classTypes=[
@@ -663,16 +708,16 @@ function init(){
   $("eventDate").value=today;$("eventStart").value="10:00";$("eventEnd").value="11:10";$("recurringStart").value="10:00";$("recurringEnd").value="11:10";
   $("availDate").value=today;$("availStart").value="10:00";$("availEnd").value="11:10";
   $("gasUrl").value=localStorage.getItem(URL_KEY)||DEFAULT_GAS_URL;
-  if(!state.teachers||!state.teachers.length||!state.rooms||!state.rooms.length){state=seedData();saveLocal();}
+  OLD_KEYS.forEach(k=>{try{localStorage.removeItem(k);}catch(e){}});
+  SYNC_COLLECTIONS.forEach(k=>{if(!Array.isArray(state[k]))state[k]=[];});
   fillSelectors();bind();
   restoreLogin();
   render();
   captureEventForm();
-  if($("gasUrl").value.trim())loadRemote(true);
+  if(gasUrl()&&hasSession())loadRemote(true);
 }
 function fillSelectors(){
-  const selected={loginUser:$("loginUser")?.value,roomFilter:$("roomFilter")?.value,eventRoom:$("eventRoom")?.value,eventTeacher:$("eventTeacher")?.value,eventCategory:$("eventCategory")?.value,eventClassType:$("eventClassType")?.value,eventStatus:$("eventStatus")?.value,studentClass:$("studentClass")?.value,studentRoomFilter:$("studentRoomFilter")?.value,studentTypeFilter:$("studentTypeFilter")?.value,recurringWeekday:$("recurringWeekday")?.value,recurringRoom:$("recurringRoom")?.value,recurringTeacher:$("recurringTeacher")?.value,recurringClassType:$("recurringClassType")?.value};
-  $("loginUser").innerHTML=state.teachers.filter(t=>t.active).map(t=>`<option value="${t.id}">${t.name}</option>`).join("");
+  const selected={roomFilter:$("roomFilter")?.value,eventRoom:$("eventRoom")?.value,eventTeacher:$("eventTeacher")?.value,eventCategory:$("eventCategory")?.value,eventClassType:$("eventClassType")?.value,eventStatus:$("eventStatus")?.value,studentClass:$("studentClass")?.value,studentRoomFilter:$("studentRoomFilter")?.value,studentTypeFilter:$("studentTypeFilter")?.value,recurringWeekday:$("recurringWeekday")?.value,recurringRoom:$("recurringRoom")?.value,recurringTeacher:$("recurringTeacher")?.value,recurringClassType:$("recurringClassType")?.value};
   const roomOpts=state.rooms.filter(r=>r.active).map(r=>`<option value="${r.id}">${r.name}</option>`).join("");
   $("roomFilter").innerHTML=`<option value="">全教室</option>${roomOpts}`;$("eventRoom").innerHTML=roomOpts;$("recurringRoom").innerHTML=roomOpts;
   const teacherOpts=state.teachers.filter(t=>t.role==="teacher"&&t.active).map(t=>`<option value="${t.id}">${t.name}</option>`).join("");
@@ -693,7 +738,7 @@ function fillStudentClassOptions(){
   if(!$("studentClass"))return;
   const rf=$("studentRoomFilter")?.value||"", tf=$("studentTypeFilter")?.value||"";
   const order={}; state.rooms.forEach((r,i)=>order[r.id]=i);
-  let list=state.recurringClasses.filter(r=>r.active!==false);
+  let list=state.recurringClasses.filter(r=>r.active!==false&&!r.busy);
   if(rf)list=list.filter(r=>r.roomId===rf);
   if(tf)list=list.filter(r=>r.classTypeId===tf);
   list.sort((a,b)=>(order[a.roomId]-order[b.roomId])||(a.weekday-b.weekday)||String(a.start).localeCompare(String(b.start)));
@@ -710,15 +755,13 @@ function fillClassTypeSelectors(){
   $("recurringClassType").innerHTML=state.classTypes.filter(t=>t.active!==false).map(t=>`<option value="${t.id}">${byId(state.categories,t.categoryId).name} / ${t.name}</option>`).join("");
 }
 function bind(){
-  $("btnLogin").onclick=()=>{const u=byId(state.teachers,$("loginUser").value);if(!u.id||($("loginPin").value||"")!==u.pin)return toast("PINが違います");rememberLogin(u.id);loginAs(u);};
   document.querySelectorAll(".nav-btn").forEach(b=>b.onclick=()=>{showView(b.dataset.view);document.body.classList.remove("nav-open");});
   $("navToggle").onclick=()=>document.body.classList.toggle("nav-open");
   $("navBackdrop").onclick=()=>document.body.classList.remove("nav-open");
   document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));b.classList.add("active");selectedCategory=b.dataset.cat;render();});
   $("roomFilter").onchange=render;$("currentDate").onchange=()=>{syncEventDate($("currentDate").value);render();};
   $("prevDay").onclick=()=>shiftPeriod(-1);$("nextDay").onclick=()=>shiftPeriod(1);$("btnQuickAdd").onclick=()=>{if(clearForm())showView("input");};
-  $("btnLogout").onclick=()=>{if(hasEventFormEdits()&&!confirm("入力途中の予定があります。破棄してログアウトしますか？"))return;rememberLogin("");clearForm(true);loginAs(GUEST);};
-  $("btnSwitchUser").onclick=()=>{$("loginForm").classList.remove("hidden");$("loginCompact").classList.add("hidden");$("loginBox").classList.remove("signedin");};
+  $("btnLogout").onclick=logout;
   $("roomsDayTab").onclick=()=>{roomsMode="day";render();};$("roomsMonthTab").onclick=()=>{roomsMode="month";render();};
   $("monthTeacher").onchange=()=>renderMonth();
   $("recurringRoomFilter").onchange=renderRecurring;$("recurringOnlyEmpty").onchange=renderRecurring;
@@ -727,7 +770,7 @@ function bind(){
   $("btnFindAvailability").onclick=renderAvailability;
   $("btnSaveRecurring").onclick=saveRecurring;$("btnNewRecurring").onclick=newRecurring;$("btnGenerateMonth").onclick=generateMonthEvents;$("btnGenerateYear").onclick=generateYearEvents;$("btnRebuildEvents").onclick=rebuildEvents;$("btnDeleteRecurring").onclick=deleteRecurring;
   $("studentRange").onchange=renderStudentSchedule;$("studentClass").onchange=renderStudentSchedule;$("studentRoomFilter").onchange=()=>{fillStudentClassOptions();renderStudentSchedule();};$("studentTypeFilter").onchange=()=>{fillStudentClassOptions();renderStudentSchedule();};$("btnPrintStudent").onclick=()=>window.print();
-  $("btnSaveSettings").onclick=()=>{if(editingBlocked())return;localStorage.setItem(URL_KEY,$("gasUrl").value.trim());toast("設定を保存しました");};
+  $("btnSaveSettings").onclick=()=>{if(editingBlocked())return;localStorage.setItem(URL_KEY,gasUrl());restoreLogin();toast(hasSession()?"設定を保存しました":"保存先が変わったため、ログインし直してください");};
   $("btnLoadRemote").onclick=()=>loadRemote(false,$("btnLoadRemote"));$("btnSaveRemote").onclick=()=>saveRemote($("btnSaveRemote"));
   $("btnQuickLoad").onclick=()=>loadRemote(false,$("btnQuickLoad"));$("btnQuickSave").onclick=()=>saveRemote($("btnQuickSave"));
   $("btnVisibleSave").onclick=()=>saveRemote($("btnVisibleSave"));
@@ -745,7 +788,16 @@ function bind(){
   $("btnSaveRoomMaster").onclick=saveRoomMaster;$("btnNewRoomMaster").onclick=clearRoomMaster;
   $("btnSaveClassTypeMaster").onclick=saveClassTypeMaster;$("btnNewClassTypeMaster").onclick=clearClassTypeMaster;
 }
-function loginAs(u){currentUser=u;$("loginPin").value="";const guest=isGuest();if(!guest)$("loginUser").value=u.id;$("loginStatus").textContent=guest?"未ログイン":`${u.name}でログイン中`;$("loginForm").classList.toggle("hidden",!guest);$("loginCompact").classList.toggle("hidden",guest);$("loginBox").classList.toggle("signedin",!guest);document.querySelectorAll(".member-only").forEach(el=>el.classList.toggle("hidden",guest));if(guest&&currentView==="input")showView("rooms");document.querySelectorAll(".manager-only").forEach(el=>el.classList.toggle("hidden",!isManager()));document.querySelectorAll(".admin-only").forEach(el=>el.classList.toggle("hidden",!isAdmin()));if(!isManager()&&["teachers","recurring"].includes(currentView))showView("rooms");if(!isAdmin()&&currentView==="settings")showView("rooms");$("eventTeacher").disabled=!isManager();if(!isManager())$("eventTeacher").value=currentUser.id;render();}
+function logout(){
+  if(hasEventFormEdits()&&!confirm("入力途中の予定があります。破棄してログアウトしますか？"))return;
+  if(isDirty()&&!confirm("まだ共有していない変更があります。ログアウトするとこの端末から消えます。ログアウトしますか？"))return;
+  const s=session;saveSession(null);
+  if(s&&s.url)fetchJson(s.url,{method:"POST",body:JSON.stringify({action:"logout",session:s.token})}).catch(()=>{});
+  try{window.google?.accounts?.id?.disableAutoSelect();}catch(e){}
+  try{localStorage.removeItem(OWNER_KEY);}catch(e){}
+  clearForm(true);wipeLocalData();loginAs(GUEST);loadGoogleScript();toast("ログアウトしました");
+}
+function loginAs(u){currentUser=u;const guest=isGuest();$("loginStatus").textContent=guest?"未ログイン":`${u.name}でログイン中`;$("loginForm").classList.toggle("hidden",!guest);$("loginCompact").classList.toggle("hidden",guest);$("loginBox").classList.toggle("signedin",!guest);document.querySelectorAll(".member-only").forEach(el=>el.classList.toggle("hidden",guest));if(guest&&currentView==="input")showView("rooms");document.querySelectorAll(".manager-only").forEach(el=>el.classList.toggle("hidden",!isManager()));document.querySelectorAll(".admin-only").forEach(el=>el.classList.toggle("hidden",!isAdmin()));if(!isManager()&&["teachers","recurring"].includes(currentView))showView("rooms");if(!isAdmin()&&currentView==="settings")showView("rooms");$("eventTeacher").disabled=!isManager();if(!isManager())$("eventTeacher").value=currentUser.id;render();}
 function showView(v){if(v==="input"&&isGuest()){toast("予定の入力はログインしてから行ってください");v="rooms";}currentView=v;document.querySelectorAll(".nav-btn,.view").forEach(el=>el.classList.remove("active"));document.querySelector(`.nav-btn[data-view="${v}"]`)?.classList.add("active");$(v).classList.add("active");$("title").textContent={rooms:"教室使用表",teachers:"講師スケジュール",input:"予定入力",availability:"空き教室検索",month:"講師カレンダー",student:"生徒向け予定",recurring:"基本スケジュール",settings:"設定",share:"共有用まとめ"}[v];$("summaryBar").classList.toggle("hidden",!["rooms","teachers"].includes(v));$("toolbarFilters").classList.toggle("hidden",["input","availability"].includes(v));render();}
 function shiftPeriod(n){const d=new Date($("currentDate").value+"T00:00:00");if(isMonthlyView())d.setMonth(d.getMonth()+n);else d.setDate(d.getDate()+n);$("currentDate").value=ymd(d);syncEventDate($("currentDate").value);render();}
 function renderDateLabel(){const d=new Date($("currentDate").value+"T00:00:00");$("dateLabel").textContent=isMonthlyView()?`${d.getFullYear()}年${d.getMonth()+1}月`:`${d.getMonth()+1}/${d.getDate()}(${weekdays[d.getDay()]})`;}
@@ -1141,7 +1193,7 @@ A.start < B.end && B.start < A.end
 
 ## 権限
 
-ログイン方式: 講師選択 + PIN
+ログイン方式: Googleログイン（講師名簿に登録したメールだけ。役割の判定は保存先のGASで行う）
 
 管理者:
 
@@ -1479,14 +1531,14 @@ function assignRecurringTeacher(id,teacherId){if(editingBlocked())return;const r
 window.assignRecurringTeacher=assignRecurringTeacher;
 function renderMasters(){
   if(!$("teacherMasterList"))return;
-  $("teacherMasterList").innerHTML=state.teachers.map(t=>`<div class="mini-row ${t.active===false?"off":""}"><div><b>${t.name}</b><small>${t.role||"teacher"} / ${t.active===false?"無効":"有効"}</small></div><div class="mini-actions"><button class="ghost" onclick="editTeacherMaster('${t.id}')">編集</button><button class="ghost" onclick="toggleTeacherMaster('${t.id}')">${t.active===false?"有効化":"無効化"}</button></div></div>`).join("");
+  $("teacherMasterList").innerHTML=state.teachers.map(t=>`<div class="mini-row ${t.active===false?"off":""}"><div><b>${t.name}</b><small>${({admin:"管理者",scheduler:"スケジュール担当",teacher:"講師"})[t.role]||"講師"} / ${t.active===false?"無効":"有効"} / ${t.email?"ログイン可":"メール未登録"}</small></div><div class="mini-actions"><button class="ghost" onclick="editTeacherMaster('${t.id}')">編集</button><button class="ghost" onclick="toggleTeacherMaster('${t.id}')">${t.active===false?"有効化":"無効化"}</button></div></div>`).join("");
   $("roomMasterList").innerHTML=state.rooms.map(r=>`<div class="mini-row ${r.active===false?"off":""}"><div><b>${r.name}</b><small>${r.active===false?"無効":"有効"}</small></div><div class="mini-actions"><button class="ghost" onclick="editRoomMaster('${r.id}')">編集</button><button class="ghost" onclick="toggleRoomMaster('${r.id}')">${r.active===false?"有効化":"無効化"}</button></div></div>`).join("");
   $("classTypeMasterList").innerHTML=state.classTypes.map(ct=>`<div class="mini-row ${ct.active===false?"off":""}"><div><b>${ct.name}</b><small>${byId(state.categories,ct.categoryId).name||ct.categoryId} / ${ct.active===false?"無効":"有効"}</small></div><div class="mini-actions"><button class="ghost" onclick="editClassTypeMaster('${ct.id}')">編集</button><button class="ghost" onclick="toggleClassTypeMaster('${ct.id}')">${ct.active===false?"有効化":"無効化"}</button></div></div>`).join("");
 }
-function clearTeacherMaster(){$("masterTeacherId").value="";$("masterTeacherName").value="";$("masterTeacherPin").value="";$("masterTeacherRole").value="teacher";$("masterTeacherActive").checked=true;}
+function clearTeacherMaster(){$("masterTeacherId").value="";$("masterTeacherName").value="";$("masterTeacherEmail").value="";$("masterTeacherRole").value="teacher";$("masterTeacherActive").checked=true;}
 function focusMaster(inputId){const el=$(inputId);el.scrollIntoView({block:"center",behavior:"smooth"});el.focus();el.select&&el.select();}
-function editTeacherMaster(id){const t=byId(state.teachers,id);$("masterTeacherId").value=t.id;$("masterTeacherName").value=t.name||"";$("masterTeacherPin").value="";$("masterTeacherRole").value=t.role||"teacher";$("masterTeacherActive").checked=t.active!==false;focusMaster("masterTeacherName");}
-function saveTeacherMaster(){if(editingBlocked())return;const name=$("masterTeacherName").value.trim();if(!name)return toast("講師名を入力してください");const id=$("masterTeacherId").value||("t_"+Date.now());const pin=$("masterTeacherPin").value.trim();if(!$("masterTeacherId").value&&!/^\d{4}$/.test(pin))return toast("新規追加時は4桁PINが必要です");if(pin&&!/^\d{4}$/.test(pin))return toast("PINは4桁の数字にしてください");const i=state.teachers.findIndex(t=>t.id===id);const current=i>=0?state.teachers[i]:{id,pin:""};const next={...current,id,name,role:$("masterTeacherRole").value,active:$("masterTeacherActive").checked};if(pin)next.pin=pin;touchRecord(next);if(i>=0)state.teachers[i]=next;else state.teachers.push(next);clearTeacherMaster();markDirty();saveLocal();render();toastLocalResult("講師マスタを保存しました");}
+function editTeacherMaster(id){const t=byId(state.teachers,id);$("masterTeacherId").value=t.id;$("masterTeacherName").value=t.name||"";$("masterTeacherEmail").value=t.email||"";$("masterTeacherRole").value=t.role||"teacher";$("masterTeacherActive").checked=t.active!==false;focusMaster("masterTeacherName");}
+function saveTeacherMaster(){if(editingBlocked())return;const name=$("masterTeacherName").value.trim();if(!name)return toast("講師名を入力してください");const id=$("masterTeacherId").value||("t_"+Date.now());const email=$("masterTeacherEmail").value.trim().toLowerCase();if(email&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))return toast("Googleメールの形が違います");if(email&&state.teachers.some(t=>t.id!==id&&(t.email||"").toLowerCase()===email))return toast("このGoogleメールは別の人に登録されています");const i=state.teachers.findIndex(t=>t.id===id);const current=i>=0?state.teachers[i]:{id};const next={...current,id,name,email,role:$("masterTeacherRole").value,active:$("masterTeacherActive").checked};delete next.pin;touchRecord(next);if(i>=0)state.teachers[i]=next;else state.teachers.push(next);clearTeacherMaster();markDirty();saveLocal();render();toastLocalResult("講師マスタを保存しました");}
 function toggleTeacherMaster(id){if(editingBlocked())return;const t=byId(state.teachers,id);if(t.id==="admin"&&t.active!==false)return toast("管理者は無効化できません");t.active=t.active===false;touchRecord(t);markDirty();saveLocal();render();}
 function clearRoomMaster(){$("masterRoomId").value="";$("masterRoomName").value="";$("masterRoomActive").checked=true;}
 function editRoomMaster(id){const r=byId(state.rooms,id);$("masterRoomId").value=r.id;$("masterRoomName").value=r.name||"";$("masterRoomActive").checked=r.active!==false;focusMaster("masterRoomName");}
@@ -1573,21 +1625,28 @@ let syncBusy=false;
 let remoteLoaded=false;
 async function fetchJson(url,opts){const ctl=new AbortController();const limitSec=opts?.method==="POST"?60:20;const t=setTimeout(()=>ctl.abort(),limitSec*1000);try{const res=await fetch(url,{...(opts||{}),signal:ctl.signal});return await res.json();}catch(e){if(e.name==="AbortError")throw new Error(`タイムアウト（${limitSec}秒）。`+"通信状況を確認してください");throw e;}finally{clearTimeout(t);}}
 function validRemoteData(d){return d&&Array.isArray(d.teachers)&&d.teachers.length>0&&Array.isArray(d.rooms)&&d.rooms.length>0&&SYNC_COLLECTIONS.every(key=>Array.isArray(d[key])&&d[key].every(r=>r&&typeof r.id==="string"&&r.id)&&new Set(d[key].map(r=>r.id)).size===d[key].length);}
+function storeEmptyMessage(data){return data.canInitialize?"保存先が空です。設定の「バックアップから復元」か「初期化」でデータを入れてから「保存 ↑」してください":"保存先が空です（管理者の最初の登録を待ってください）";}
+// 役割が変わっていたら（名簿で変更された時など）画面を合わせる。
+function applyMe(me){if(!me||!session)return;const prev=session.me||{};saveSession({...session,me});if(prev.id!==me.id||prev.role!==me.role||prev.name!==me.name)loginAs(me);}
 async function loadRemote(auto,btn){
-  const url=$("gasUrl").value.trim();if(!url)return auto?undefined:toast("GAS URLを設定してください");
+  const url=gasUrl();if(!url)return auto?undefined:toast("GAS URLを設定してください");
+  if(!hasSession())return auto?undefined:toast("先にGoogleでログインしてください");
   if(syncBusy)return;
   if(isDirty()&&!confirm("この端末に未保存の変更があります。読み込むとその変更は消えます。読み込みますか？\n（変更を残したい場合はキャンセル →「保存 ↑」）"))return;
   syncBusy=true;const done=(!auto&&btn)?busyBtn(btn,"読込中…"):null;if(auto)toast("最新データを読み込み中…");
   try{
-    const data=await fetchJson(url);
-    if(!data.ok)throw new Error(data.error==="store_empty"?"スプレッドシートが空です（初回は管理者が保存↑してください）":(data.error||"load failed"));
+    const data=await api("load");
+    if(!data.ok){
+      if(AUTH_ERRORS.includes(data.error)){dropSession();throw new Error(authErrorMessage(data));}
+      throw new Error(data.error==="store_empty"?storeEmptyMessage(data):(data.error||"load failed"));
+    }
     if(!validRemoteData(data.data))throw new Error("受信データが空か壊れています。読み込みを中止しました（このまま保存↑しないでください）");
-    state=data.data;remoteLoaded=true;rememberSyncBase(state,url);clearBulkReplaced();lastSyncError=null;clearDirty();saveLocal();render();
+    applyMe(data.me);
+    state=data.data;remoteLoaded=true;rememberSyncBase(state,url);clearBulkReplaced();lastSyncError=null;clearDirty();saveLocal();fillSelectors();render();
     toast(auto?"✓ 最新データを読み込みました":"✓ 読み込みました");
   }catch(e){lastSyncError=(auto?"自動読み込みに失敗: ":"読み込みに失敗: ")+e.message;renderSyncStatus();toast(lastSyncError);}
   finally{syncBusy=false;if(done)done();}
 }
-function getSaveToken(){let t=localStorage.getItem(TOKEN_KEY)||"";if(!t){t=(prompt("保存用の合言葉を入力してください（初回のみ）")||"").trim();if(t)try{localStorage.setItem(TOKEN_KEY,t);}catch(e){}}return t;}
 // updatedAtだけでは旧データや端末時計のずれを扱えないため、最終共有時点との三者比較を行う。
 function recordContent(record){
   if(!record)return "missing";
@@ -1621,20 +1680,27 @@ function mergeRemoteState(local,remote,baseline){
 function conflictKey(c){return [c.type,...[c.a.id,c.b.id].sort()].join("|");}
 function newConflicts(events,remoteEvents){const before=new Set(conflictsFor(remoteEvents||[]).map(conflictKey));return conflictsFor(events||[]).filter(c=>!before.has(conflictKey(c)));}
 function fmtConflict(c){const e=c.a;return `${e.date} ${c.a.start}-${c.a.end}と${c.b.start}-${c.b.end}の${c.type==="room"?`教室（${byId(state.rooms,e.roomId).name||""}）`:"講師"}`;}
+function serverConflictMessage(data){
+  const c=(data.conflicts||[])[0];if(!c)return "時間が重なる予定があるため保存しませんでした";
+  const room=byId(state.rooms,c.roomId).name||"";
+  const what=c.type==="room"?`教室（${room}）`:"講師";
+  return `${c.date} ${c.a.start}-${c.a.end}と${c.b.start}-${c.b.end}の${what}が重なるため保存しませんでした${data.count>1?`（ほか${data.count-1}件）`:""}。未共有の変更は保持しています。読み込みはせず、時間・教室を直してから「保存 ↑」してください`;
+}
 async function saveRemote(btn){
-  const url=$("gasUrl").value.trim();if(!url)return toast("GAS URLを設定してください");
+  const url=gasUrl();if(!url)return toast("GAS URLを設定してください");
+  if(!hasSession())return toast("先にGoogleでログインしてください（未共有の変更はこの端末に残っています）");
   if(syncBusy)return;
   if(hasEventFormEdits())return toast("先に「予定を端末に保存」してください（入力途中の内容は共有されません）");
-  const token=getSaveToken();if(!token)return toast("合言葉が未入力のため保存を中止しました");
   syncBusy=true;const done=btn?busyBtn(btn,"保存中…"):null;
   try{
     // 通信中のstateを直接マージしない。確認・POSTが失敗した時は端末の変更をそのまま残す。
     if(!validRemoteData(state))throw new Error("端末データが壊れているか、IDが重複しています。保存を中止しました");
     let base=state.updatedAt||"";
     let candidate=JSON.parse(JSON.stringify(state));
-    const cur=await fetchJson(url);
+    const cur=await api("load");
     if(cur.ok){
       if(!validRemoteData(cur.data)||!cur.data.updatedAt)throw new Error("保存先データが空か壊れています。保存を中止しました");
+      applyMe(cur.me);
       if(cur.data.updatedAt!==base){
         if(!syncBase||syncBase.url!==url||syncBase.data.updatedAt!==base)throw new Error("変更を比較する読み込み時のデータがありません。JSONバックアップを保存し、読み込み↓で最新データを確認・調整してください");
         candidate=mergeRemoteState(candidate,cur.data,syncBase.data);
@@ -1648,20 +1714,26 @@ async function saveRemote(btn){
       const removed=SYNC_COLLECTIONS.reduce((sum,key)=>{const kept=new Set(candidate[key].map(r=>r.id));return sum+cur.data[key].filter(r=>!kept.has(r.id)).length;},0);
       const allEventsGone=!candidate.events.length&&cur.data.events.length>0;
       if(((removed>0&&isBulkReplaced())||removed>=LARGE_REMOVAL||allEventsGone)&&!confirm(`この保存で共有データから${removed}件が消えます（他の端末で追加された予定も含む場合があります）。復元・初期化・作り直しの結果として意図したものなら続けてください。保存しますか？`))throw new Error("保存を中止しました。未共有の変更は保持しています");
+    }else if(AUTH_ERRORS.includes(cur.error)){dropSession();throw new Error(authErrorMessage(cur));
     }else if(cur.error==="store_empty"){
+      if(!cur.canInitialize)throw new Error(storeEmptyMessage(cur));
       if(syncBase&&syncBase.url===url)throw new Error("保存先が空になっています。保存を中止しました。管理者に確認してください");
       if(!confirm("保存先が空と応答しました。比較元がないため、初回準備なのか既存データの消失なのか判別できません。既に使っていた保存先ならキャンセルして管理者に確認してください。新しい保存先への初回保存だと確認できた場合のみ、この端末のデータで初期登録しますか？"))throw new Error("空の保存先への初回登録を中止しました");
       base="";
     }else throw new Error(cur.error||"保存前の読み込みに失敗しました");
-    const data=await fetchJson(url,{method:"POST",body:JSON.stringify({action:"save",data:candidate,token,baseUpdatedAt:base})});
+    const data=await api("save",{data:candidate,baseUpdatedAt:base,bulkReplace:isBulkReplaced()});
     if(!data.ok){
-      if(data.error==="bad_token"){try{localStorage.removeItem(TOKEN_KEY);}catch(e){}throw new Error("合言葉が違います。もう一度「保存 ↑」を押して入力し直してください");}
+      if(AUTH_ERRORS.includes(data.error)){dropSession();throw new Error(authErrorMessage(data));}
       if(data.error==="conflict")throw new Error("他の端末がほぼ同時に保存しました。もう一度「保存 ↑」を押してください");
+      if(data.error==="double_booking")throw new Error(serverConflictMessage(data));
+      if(data.error==="forbidden")throw new Error(`保存できない変更が含まれています（${data.detail||"権限がありません"}）。未共有の変更は保持しています`);
+      if(data.error==="bad_data")throw new Error(`データに問題があり保存できません（${data.detail||""}）。未共有の変更は保持しています`);
+      if(data.error==="busy")throw new Error("保存が混み合っています。少し待ってからもう一度「保存 ↑」を押してください");
       throw new Error(data.error||"save failed");
     }
-    if(!data.savedAt)throw new Error("保存結果の版を確認できません。未共有の変更を保持しています");
-    candidate.updatedAt=data.savedAt;state=candidate;remoteLoaded=true;rememberSyncBase(state,url);clearBulkReplaced();
-    lastSyncError=null;clearDirty();saveLocal();render();
+    if(!data.savedAt||!validRemoteData(data.data))throw new Error("保存結果を確認できません。未共有の変更を保持しています");
+    state=data.data;state.updatedAt=data.savedAt;remoteLoaded=true;rememberSyncBase(state,url);clearBulkReplaced();
+    lastSyncError=null;clearDirty();saveLocal();fillSelectors();render();
     toast("✓ スプレッドシートに保存しました");
   }catch(e){lastSyncError="保存に失敗: "+e.message;renderSyncStatus();toast(lastSyncError);}
   finally{syncBusy=false;if(done)done();}
