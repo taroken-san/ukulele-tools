@@ -669,11 +669,25 @@ async function fetchAll(){
   if(!res.ok) throw new Error('HTTP '+res.status);
   return await res.json();
 }
-async function pushAll(signal){
+// サーバー側の版番号（上書き防止用）。読み込んだ時点の版を覚えておき、保存時に送る。
+// 対応前のGASは版番号を返さないので、その場合は何もしない（従来どおり保存）。
+function currentBaseRev(){
+  const r = store.serverRev;
+  return (r && r.teacher === store.teacherId && r.rev != null) ? r.rev : undefined;
+}
+function rememberRev(rev){
+  if(rev == null) return;
+  store.serverRev = {teacher: store.teacherId, rev};
+  saveLocal();
+}
+async function pushAll(signal, opts){
   const url = effectiveUrl();
   if(!url) throw new Error('中央URL未設定');
   if(!store.teacherId) throw new Error('講師が未選択');
   const payload = {action:'save', teacher: store.teacherId, classes: store.classes, records: store.records};
+  const baseRev = currentBaseRev();
+  if(baseRev !== undefined) payload.baseRev = baseRev;
+  if(opts && opts.force) payload.force = true;
   const res = await fetch(url, {
     method:'POST',
     headers:{'Content-Type':'text/plain;charset=utf-8'}, // CORSプリフライト回避
@@ -682,7 +696,13 @@ async function pushAll(signal){
   });
   if(!res.ok) throw new Error('HTTP '+res.status);
   const result = await res.json();
+  if(result && result.conflict){
+    const err = new Error('別の端末で先に保存されています');
+    err.conflict = true;
+    throw err;
+  }
   if(!result || result.ok !== true) throw new Error(result?.error || 'サーバーが保存を受け付けませんでした');
+  rememberRev(result.rev);
   return result;
 }
 
@@ -1335,7 +1355,21 @@ async function doSave(){
   const ctrl = new AbortController();
   const to = setTimeout(()=>ctrl.abort(), 30000);
   try{
-    await pushAll(ctrl.signal);
+    try{
+      await pushAll(ctrl.signal);
+    }catch(e){
+      if(!e.conflict) throw e;
+      // 読み込んだ後に、別の端末（または別の先生）が保存している
+      const ok = confirm('別の端末で、あなたが読み込んだ後に保存されています。\n\n'
+        + 'OK：このまま保存する（別の端末の変更は消えます）\n'
+        + 'キャンセル：保存しない（入力はこの端末に残ります）');
+      if(!ok){
+        updateStatus('未保存（別の端末で更新あり）');
+        toast('保存しませんでした。入力はこの端末に残っています');
+        return;
+      }
+      await pushAll(ctrl.signal, {force:true});
+    }
     if(editSeq === seqAtStart){
       setDirty(false); updateStatus('保存済 ✓'); toast('スプレッドシートに保存しました');
     }else{
@@ -1392,6 +1426,7 @@ async function doReload(force){
     }else if(r && r.ok){
       store.classes = Array.isArray(r.classes) ? r.classes : [];
       store.records = r.records || {};
+      store.serverRev = (r.rev != null) ? {teacher: store.teacherId, rev: r.rev} : null;
       if(!store.classes.length) store.classes = [makeClass('クラス1')];
       restoreViewPosition();
       saveLocal(); renderAll(); setDirty(false); updateStatus('読込済 ✓'); toast('最新データを取得しました');
