@@ -669,25 +669,35 @@ async function fetchAll(){
   if(!res.ok) throw new Error('HTTP '+res.status);
   return await res.json();
 }
-// サーバー側の版番号（上書き防止用）。読み込んだ時点の版を覚えておき、保存時に送る。
-// 対応前のGASは版番号を返さないので、その場合は何もしない（従来どおり保存）。
-function currentBaseRev(){
-  const r = store.serverRev;
-  return (r && r.teacher === store.teacherId && r.rev != null) ? r.rev : undefined;
+// 上書き防止：読み込んだ時点のサーバー側データの指紋(fingerprint)を覚えておき、保存時に送る。
+// 本番GASは baseFingerprint が今の保存データと違えば {conflict:true} を返して保存しない。
+// 指紋を返さないGASの場合は何も送らない（従来どおり保存）。
+function currentBaseFp(){
+  const r = store.serverFp;
+  return (r && r.teacher === store.teacherId && r.fp != null) ? r.fp : undefined;
 }
-function rememberRev(rev){
-  if(rev == null) return;
-  store.serverRev = {teacher: store.teacherId, rev};
+function rememberFp(fp){
+  store.serverFp = (fp != null) ? {teacher: store.teacherId, fp} : null;
   saveLocal();
+}
+// 保存の返事に指紋が無いので、保存のあとで指紋だけ取り直す（データは使わない）
+// 取り直しの間は指紋なし（その間の保存は確かめない）。古い取り直しの結果は使わない。
+let fpRefreshSeq = 0;
+async function refreshFp(){
+  const mySeq = ++fpRefreshSeq;
+  rememberFp(null);
+  try{
+    const r = await fetchAll();
+    if(mySeq === fpRefreshSeq && r && r.ok) rememberFp(r.fingerprint);
+  }catch(e){ /* 取れなくても次回の読み込みで取り直す */ }
 }
 async function pushAll(signal, opts){
   const url = effectiveUrl();
   if(!url) throw new Error('中央URL未設定');
   if(!store.teacherId) throw new Error('講師が未選択');
   const payload = {action:'save', teacher: store.teacherId, classes: store.classes, records: store.records};
-  const baseRev = currentBaseRev();
-  if(baseRev !== undefined) payload.baseRev = baseRev;
-  if(opts && opts.force) payload.force = true;
+  const baseFp = currentBaseFp();
+  if(baseFp !== undefined && !(opts && opts.force)) payload.baseFingerprint = baseFp; // 上書きを選んだときは送らない
   const res = await fetch(url, {
     method:'POST',
     headers:{'Content-Type':'text/plain;charset=utf-8'}, // CORSプリフライト回避
@@ -702,7 +712,8 @@ async function pushAll(signal, opts){
     throw err;
   }
   if(!result || result.ok !== true) throw new Error(result?.error || 'サーバーが保存を受け付けませんでした');
-  rememberRev(result.rev);
+  if(result.fingerprint != null){ fpRefreshSeq++; rememberFp(result.fingerprint); }
+  else if(currentBaseFp() !== undefined || (opts && opts.force)) refreshFp();
   return result;
 }
 
@@ -1426,7 +1437,8 @@ async function doReload(force){
     }else if(r && r.ok){
       store.classes = Array.isArray(r.classes) ? r.classes : [];
       store.records = r.records || {};
-      store.serverRev = (r.rev != null) ? {teacher: store.teacherId, rev: r.rev} : null;
+      fpRefreshSeq++;
+      store.serverFp = (r.fingerprint != null) ? {teacher: store.teacherId, fp: r.fingerprint} : null;
       if(!store.classes.length) store.classes = [makeClass('クラス1')];
       restoreViewPosition();
       saveLocal(); renderAll(); setDirty(false); updateStatus('読込済 ✓'); toast('最新データを取得しました');
