@@ -1,0 +1,103 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="robots" content="noindex,nofollow,noarchive"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>教室名簿デモ ｜ クラス名簿</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#e8eee9;color:#153836;font:16px/1.55 system-ui,-apple-system,"Hiragino Sans",sans-serif}main{max-width:570px;margin:auto;background:#f7f8f4;min-height:100vh;padding-bottom:calc(124px + env(safe-area-inset-bottom))}header{padding:18px 20px 21px;color:white;background:#124945;position:relative;overflow:hidden}header svg{position:absolute;right:-12px;bottom:-11px;opacity:.8;width:123px}header div{position:relative}header small{color:#e0eee5}h1,h2,p{margin:0}h1{font-size:25px;line-height:1.45;margin:17px 0 4px}h2{font-size:18px}small{font-size:13px;color:#526865}button,input,select{color:inherit;font:inherit;font-size:16px}button,select{cursor:pointer}button{border:0;background:transparent;min-height:44px;font-weight:600;padding:8px;border-radius:12px}button:active{background:#dcece6}button:disabled{opacity:.5;cursor:default}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #c49048}b{font-weight:650}.line{display:flex;align-items:center;justify-content:space-between;gap:8px}.chip{border-radius:20px;padding:4px 9px;background:#fbe7cc;color:#864515;font-size:12px;white-space:nowrap;font-weight:650}.ok{color:#11604d;background:#d9f1e3}.off{background:#e8ecec;color:#52635f}.test{background:#f7d6a4;color:#5c3b13}.wrap{padding:16px}nav{background:#e6ece7;padding:4px;border-radius:15px;display:flex;gap:4px}nav button{flex:1;font-size:15px}nav .on{background:white;box-shadow:0 1px 4px #16392d1c}.stats{display:grid;grid-template-columns:repeat(3,1fr);margin:18px 0;gap:6px}.stats div{text-align:center;border-right:1px solid #d6e1dc}.stats div:last-child{border:0}.stats b{font-size:26px;line-height:1.2;display:block;font-variant-numeric:tabular-nums}.stats div:nth-child(2){color:#087354}.stats div:last-child{color:#994c11}.group{margin:10px 0 18px;background:white;border:1px solid #dfe6e1;border-radius:16px;overflow:hidden}.row{width:100%;display:flex;align-items:center;text-align:left;gap:10px;padding:14px 12px;border-radius:0;font-weight:400}.row+.row{border-top:1px solid #e8ece9}.avatar{border-radius:50%;width:38px;height:38px;display:grid;place-items:center;background:#e3f1eb;color:#285f52;flex:none;font-weight:600}.row:nth-child(3n+2) .avatar{background:#f7ead8;color:#89542c}.who{flex:1;min-width:0;overflow-wrap:anywhere}.who small{display:block}.note{font-size:13px;color:#5f513c;background:#fff1dd;padding:12px 14px;border-radius:12px;margin:14px 0}.link{font-size:14px;color:#17685b;text-decoration:underline}.tool{width:100%;background:white;border:1px solid #b9cbc4;min-height:46px;border-radius:10px;padding:8px 10px;min-width:0}.primary{background:#116357;color:white;width:100%;padding:13px 10px}.primary:active{background:#0c483f}footer{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(570px,100%);padding:11px 16px calc(10px + env(safe-area-inset-bottom));background:#fffffff7;border-top:1px solid #dfe7e1;text-align:center}footer small{display:block;margin-top:5px;font-size:12px}dialog{padding:20px;width:min(95%,500px);color:inherit;border:0;border-radius:22px;max-height:92dvh;overflow:auto}dialog::backdrop{background:#102b2bb0}label{display:block;margin:14px 0 6px;font-weight:600}label.check{display:flex;gap:10px;align-items:flex-start;font-weight:400}input[type=checkbox]{flex:none;width:22px;height:22px;accent-color:#116357;margin:1px 0}.err{color:#963e1d;font-size:14px;margin:8px 0}.outline{border:1px solid #becfc6;width:100%;margin-top:10px}.sub{margin-top:22px}details{font-size:14px;color:#4d6660}summary{cursor:pointer;padding:12px 0}details p{margin-bottom:8px}#toast{font-size:14px;color:#145c4d}#toast:not(:empty){margin:10px 0} @media(max-width:360px){.wrap{padding:10px}.avatar{display:none}.row{gap:6px}header svg{width:92px}h1{font-size:22px}}@media(max-width:590px){dialog{margin:auto auto 0;width:100%;max-width:none;border-radius:22px 22px 0 0;padding-bottom:calc(20px + env(safe-area-inset-bottom))}}
+select.tool{appearance:none;padding-right:32px;background:linear-gradient(45deg,transparent 50%,#296251 50%) right 17px center/7px 7px no-repeat,linear-gradient(135deg,#296251 50%,transparent 50%) right 10px center/7px 7px no-repeat,white}h1{font-size:clamp(19px,5.7vw,25px);overflow-wrap:anywhere}#school{overflow-wrap:anywhere;max-width:70%}.chip{font-size:14px}.note,small{font-size:14px}.row{min-height:78px}.row .chip{font-size:13px}.row .who{font-size:16px}#setup{font-size:15px;color:#105d50}input[type=date]{appearance:none;display:block;text-align:left}#mode{font-size:13px}header svg{opacity:.36}dialog input{max-width:100%}</style>
+<main><header>
+<svg viewBox="0 0 140 150" aria-hidden="true"><g transform="rotate(31 80 82)" fill="none" stroke="#bad7c7" stroke-width="2"><path fill="#46867b" d="M69 68C40 55 28 82 42 94C48 103 23 107 28 131C36 166 105 161 104 124C103 104 84 103 92 92C105 71 86 63 69 68Z"/><circle cx="67" cy="98" r="14" fill="#124945"/><path d="M59 81V19H75V81M58 18L56 1H78L76 18ZM49 130H84M65 17V129M70 17V129"/><path d="M48 5H57M48 13H57M77 5H86M77 13H86M59 34H75M59 48H75" stroke="#ffcc89" stroke-width="4"/></g></svg>
+<div class="line"><b id="school">藤沢教室　/　ウクレレ</b><span class="chip test" id="mode">架空名デモ</span></div>
+<div><h1>第2・第4火曜　10:00</h1><small>公式LINE　·　宛先確認の練習</small></div></header>
+<div class="wrap"><div class="line" style="margin-bottom:12px"><button class="tool" id="setup">自分のクラスで試す</button></div><nav><button id="list">生徒名簿</button><button id="review">休講の宛先</button></nav>
+<div id="toast" role="status"></div><div id="view"></div>
+<details><summary>この試作について・初期化</summary>
+<p>練習用です。実際の生徒名やLINEの表示名は入力しないでください。LINEユーザーIDとの接続や出席表の自動同期はありません。登録状態は試作内でのみ変わります。</p>
+<p>同姓同名・同じ表示名は別途本人確認してください。休会・退会は画面で選んだ状態を全日程に適用します。振替・体験者は別途確認してください。</p>
+<p id="persist"></p><button class="outline" id="reset">試作の変更をリセット</button></details>
+</div><footer><button class="primary" id="go"></button><small>確認専用　·　送信機能なし　·　入力内容は端末内のみ</small></footer>
+</main><dialog id="edit" aria-labelledby="who"></dialog>
+<script>
+'use strict'
+const personal=false;
+const source=[['山本 花',''],['田中 和人','田中K'],['林 佳代','KAYO'],['佐藤 陽子','佐藤 陽子'],['高橋 太郎','T. Takahashi'],['鈴木 翼','鈴木 翼']];
+const $=id=>document.getElementById(id), esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const configKey='roster22settings1';
+let config=null;
+try{config=JSON.parse(localStorage.getItem(configKey))}catch{}
+const weekdays='日月火水木金土';
+if(config && Number.isInteger(config.count)&&config.count>=1&&config.count<=50&&typeof config.title==='string'&&/^[0-6]$/.test(config.week)&&['毎週','第1・第3','第2・第4'].includes(config.cycle)&&/^\d\d:\d\d$/.test(config.time)){
+ $('school').textContent=config.title;
+ document.querySelector('h1').textContent=config.cycle+weekdays[config.week]+'曜　'+config.time;
+ $('setup').textContent='クラス設定・藤沢デモに戻る';
+ source.length=0;
+ for(let i=1;i<=config.count;i++){const n=String(i).padStart(2,'0');source.push(['生徒 '+n,i%3===0?'':'練習用 '+n])}
+}else config=null;
+const regular=d=>d.getDay()===Number(config?.week??2)&&(config?.cycle==='毎週'||(config?.cycle==='第1・第3'?[1,3]:[2,4]).includes(Math.ceil(d.getDate()/7)));
+const key=config?'roster22custom1':'roster22demo1',statuses=['在籍','休会','退会'];
+const norm=s=>s.normalize('NFKC').toLowerCase().replace(/[\s\u200b-\u200d\ufeff]/gu,'');
+const initial=()=>source.map(([name,hint],i)=>({name,hint,status:!config&&i===4?1:0,link:''}));
+let people=initial(),page=0,unverified=false,canSave=false;
+const nextDate=()=>{let d=new Date();while(!regular(d))d.setDate(d.getDate()+1);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
+let day=nextDate();
+function duplicate(i,name){return !!norm(name)&&people.some((p,j)=>i!==j&&p.link&&norm(p.link)===norm(name))}
+function groups(){
+ const active=people.filter(p=>!p.status), linked=active.filter(p=>p.link&&!duplicate(people.indexOf(p),p.link));
+ return {active,linked,pending:active.filter(p=>!linked.includes(p)),excluded:people.filter(p=>p.status)}
+}
+function save(){try{localStorage.setItem(key,JSON.stringify(people.map(({name,link,status})=>({name,link,status}))));canSave=true}catch{canSave=false}
+ $('persist').textContent=canSave?'変更はこのブラウザの端末内に保存します。共用端末ではリセットしてください。':'この環境では一時保存のみです。画面を閉じると変更は消えます。'}
+try{let a=JSON.parse(localStorage.getItem(key));if(Array.isArray(a)&&a.length===source.length&&a.every(v=>typeof v.link==='string'&&v.link.length<=60&&Number.isInteger(v.status)&&statuses[v.status]))a.forEach((v,i)=>{if(typeof v.name==='string'&&v.name.trim())people[i].name=v.name;people[i].status=v.status;people[i].link=norm(v.link)?v.link:''})}catch{}
+function row(p){
+ const i=people.indexOf(p), linked=p.link&&!duplicate(i,p.link),label=p.status?statuses[p.status]:linked?'確認済':p.link?'重複':p.hint?'候補あり':'未特定';
+ return '<button class="row" data-person="'+i+'"><span class="avatar">'+esc(config&&p.name.startsWith('生徒 ')?p.name.slice(-2):p.name[0])+'</span><span class="who"><b>'+esc(p.name)+'</b><small>'+esc(p.link?'LINE　'+p.link:p.hint?'候補　'+p.hint:'表示名を選ぶ')+'</small></span><span class="chip '+(p.status?'off':linked?'ok':'')+'">'+label+'</span></button>'
+}
+const section=(title,a)=>'<h2 class="sub">'+title+'　'+a.length+'人</h2>'+(a.length?'<div class="group">'+a.map(row).join('')+'</div>':'<small>該当者はいません</small>');
+function draw(){
+ const {active,linked,pending,excluded}=groups();
+ for(const [i,id] of ['list','review'].entries()){$(id).className=page===i?'on':'';$(id).setAttribute('aria-pressed',page===i)}
+ let v='<div class="stats">'+[[active.length,'在籍'],[linked.length,'紐付け済'],[pending.length,'未確認']].map(([n,t])=>'<div><b>'+n+'</b><small>'+t+'</small></div>').join('')+'</div>';
+ if(!page){
+ v+='<div class="line"><h2>LINEの紐付け</h2><button id="filter" class="link">'+(unverified?'全員を表示':'未確認だけ表示')+'</button></div><small>生徒を選んで紐付けを練習できます。実名・実際のLINE名は入力しないでください。</small>';
+ const shown=unverified?pending:people;
+ v+=shown.length?'<div class="group">'+shown.map(row).join('')+'</div>':'<p class="note">在籍者は全員確認済みです。</p>';
+ }else{
+ const d=new Date(day+'T12:00:00'),usual=regular(d);
+ v+='<label for="day">仮の休講日</label><input id="day" type="date" class="tool" value="'+day+'"><div class="note">'+(usual?'通常の開講曜日です。実施日は未照合です。':'通常の開講日と異なります。日付をご確認ください。')+'<br>振替・体験の参加者は含みません。</div>';
+ v+='<b>送信元の想定　担当講師の公式LINE</b>'+section('LINE宛先候補',linked)+section('要確認・個別連絡',pending)+section('休会・退会のため対象外',excluded);
+ }
+ $('view').innerHTML=v;
+ $('go').textContent=page?(pending.length?'未確認の生徒を確認する':'生徒名簿に戻る'):'休講の宛先を確認　'+linked.length+' / '+active.length+'人';
+ $('view').querySelectorAll('[data-person]').forEach(b=>b.onclick=()=>edit(+b.dataset.person));
+ if($('filter'))$('filter').onclick=()=>{unverified=!unverified;draw()};
+ if($('day'))$('day').onchange=e=>{if(/^\d{4}-\d{2}-\d{2}$/.test(e.target.value))day=e.target.value;draw()};
+}
+function switchPage(n,only=false){page=n;unverified=only;$('toast').textContent='';draw();window.scrollTo(0,0)}
+$('list').onclick=()=>switchPage(0);$('review').onclick=()=>switchPage(1);$('go').onclick=()=>page?switchPage(0,!!groups().pending.length):switchPage(1);
+function edit(i){
+ const p=people[i],dlg=$('edit'),chosen=p.link||p.hint;
+ const options=[...new Set([chosen,...people.map(x=>x.hint)].filter(Boolean))];
+ dlg.innerHTML='<div class="line"><h2 id="who">'+esc(p.name)+'</h2><button id="close" aria-label="閉じる">閉じる</button></div><small>担当講師の公式LINE　／　架空名デモ</small><label for="nickname">生徒の仮名（実名は入力しないでください）</label><input class="tool" id="nickname" value="'+esc(p.name)+'" maxlength="22"><label for="status">在籍状態（試作内）</label><select class="tool" id="status">'+statuses.map((s,k)=>'<option '+(k===p.status?'selected':'')+'>'+s+'</option>').join('')+'</select><label for="pick">LINE表示名の候補</label><select id="pick" class="tool"><option value="">手入力する</option>'+options.map(x=>'<option '+(x===chosen?'selected':'')+' value="'+esc(x)+'">'+esc(x)+(duplicate(i,x)?'（使用中）':'')+'</option>').join('')+'</select><label for="alias">表示名</label><input class="tool" id="alias" maxlength="60" autocomplete="off" placeholder="仮の表示名を入力" value="'+esc(chosen)+'"><p class="note">同じ名前でも別人の場合があります。'+(personal?'本人または講師に確認してから登録してください。':'架空のデータで本人確認を試せます。')+'</p><label class="check"><input type="checkbox" id="verified" '+(p.link?'checked':'')+'>この生徒のLINEだと確認しました</label><div id="error" class="err" role="alert"></div><button id="commit" class="primary">紐付けを保存</button><button id="statusOnly" class="outline">在籍状態だけ保存</button>'+(p.link?'<button id="unlink" class="outline">紐付けを解除</button>':'');
+ $('close').onclick=()=>dlg.close();
+ const validate=()=>{let value=$('alias').value.trim(),err=!norm(value)?'表示名を入力してください。':duplicate(i,value)?'別の生徒と紐付け済みです。表示名を再確認してください。':'';
+ $('error').textContent=err;$('commit').disabled=!!err||!$('verified').checked};
+ $('pick').onchange=()=>{$('alias').value=$('pick').value;$('verified').checked=false;validate();if(!$('pick').value)$('alias').focus()};
+ $('alias').oninput=()=>{$('pick').value='';$('verified').checked=false;validate()};$('verified').onchange=validate;
+ function finish(msg){people[i].name=$('nickname').value.trim()||p.name;save();dlg.close();draw();$('toast').textContent=msg+(canSave?'':'（一時保存）')}
+ $('commit').onclick=()=>{validate();if($('commit').disabled)return;p.link=$('alias').value.trim();p.status=$('status').selectedIndex;finish('紐付けを保存しました')};
+ $('statusOnly').onclick=()=>{p.status=$('status').selectedIndex;finish('在籍状態を更新しました')};
+ if($('unlink'))$('unlink').onclick=()=>{p.link='';finish('紐付けを解除しました')};
+ validate();dlg.showModal()
+}
+$('reset').onclick=()=>{if(!confirm('この試作の紐付けと在籍状態を初期状態に戻しますか？'))return;people=initial();day=nextDate();save();switchPage(0)};
+$('mode').textContent=personal?'実名版・試作':'架空名デモ';save();draw();
+$('setup').onclick=()=>{
+ const dlg=$('edit');
+ dlg.innerHTML='<div class="line"><h2 id="who">クラス設定</h2><button id="close">閉じる</button></div><p class="note">人数に合わせて架空の生徒を作ります。実際の出席表・LINEとは接続しません。</p><label for="title">教室・講座名</label><input class="tool" id="title" maxlength="28" placeholder="例　横浜教室 ウクレレ"><div class="line"><div style="flex:1"><label for="cycle">開催週</label><select class="tool" id="cycle"><option>第2・第4</option><option>第1・第3</option><option>毎週</option></select></div><div style="flex:1"><label for="week">曜日</label><select class="tool" id="week">'+[...weekdays].map((x,i)=>'<option value="'+i+'">'+x+'曜</option>').join('')+'</select></div></div><div class="line"><div style="flex:1;min-width:0"><label for="time">開始時刻</label><input class="tool" id="time" type="time"></div><div style="flex:1;min-width:0"><label for="count">人数（1〜50）</label><input class="tool" id="count" type="number" inputmode="numeric" min="1" max="50"></div></div><p id="warning" class="err" role="alert"></p><button class="primary" id="apply">このクラスで試す</button>'+(config?'<button class="outline" id="back">藤沢デモに戻る</button>':'');
+ $('close').onclick=()=>dlg.close();
+ for(const [k,v] of Object.entries(config||{title:'',week:'2',cycle:'第2・第4',time:'10:00',count:6}))if(['title','week','cycle','time','count'].includes(k))$(k).value=v;
+ function apply(v){try{if(v){if(config&&config.count===v.count){localStorage.setItem(configKey,JSON.stringify(v));location.reload();return}if(localStorage.getItem('roster22custom1')&&!confirm('人数を設定し直すと、前の担当クラスの仮名と紐付けが消えます。続けますか？'))return;localStorage.setItem(configKey,JSON.stringify(v));localStorage.removeItem('roster22custom1')}else localStorage.removeItem(configKey);location.reload()}catch{$('warning').textContent='ブラウザの保存を許可してください。'}}
+ $('apply').onclick=()=>{const count=Number($('count').value);if(!Number.isInteger(count)||count<1||count>50||!$('time').value){$('warning').textContent='時刻と1〜50人の人数を指定してください。';return}apply({title:$('title').value.trim()||'担当クラス',week:$('week').value,cycle:$('cycle').value,time:$('time').value,count})};
+ if(config)$('back').onclick=()=>apply(null);
+ dlg.showModal()
+}
+</script></html>
