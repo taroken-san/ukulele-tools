@@ -258,7 +258,7 @@
 
       <div class="field">
         <label>感度（反応しにくい時は左へ）</label>
-        <input id="sensitivity" type="range" min="0.004" max="0.08" value="0.012" step="0.002">
+        <input id="sensitivity" type="range" min="0.002" max="0.08" value="0.006" step="0.002">
       </div>
     </aside>
   </section>
@@ -494,7 +494,7 @@ const PracticeTools = {
     FLAT:["C","Db","D","Eb","E","F","Gb","G","Ab","A","Bb","B"],
     MIN_FREQ:45,
     MAX_FREQ:1600,
-    ANALYZE_INTERVAL_MS:33,
+    ANALYZE_INTERVAL_MS:16,
     REF_TONE_SECONDS:4,
     PRESETS:{
       ukulele:[
@@ -724,7 +724,8 @@ const PracticeTools = {
         if(this.state.audio.state === "suspended"){ try{ await this.state.audio.resume(); }catch(e){} }
         this.state.source = this.state.audio.createMediaStreamSource(this.state.stream);
         this.state.analyser = this.state.audio.createAnalyser();
-        this.state.analyser.fftSize = 4096;
+        this.state.analyser.fftSize = Math.max(4096,
+          2 ** Math.ceil(Math.log2(3 * (this.state.audio.sampleRate / this.MIN_FREQ + 2))));
         this.state.buffer = new Float32Array(this.state.analyser.fftSize);
         this.state.source.connect(this.state.analyser);
         this.state.running = true;
@@ -757,53 +758,50 @@ const PracticeTools = {
     },
 
     autoCorrelate(buf, sampleRate){
-      let rms = 0;
-      for(let i=0;i<buf.length;i++) rms += buf[i] * buf[i];
-      rms = Math.sqrt(rms / buf.length);
-      if(rms < Number(this.els.sensitivity.value)) return null;
+      // Gate on recent audio so silence before a pluck doesn't hide quiet notes.
+      const end = buf.length;
+      const recent = Math.min(end, Math.round(sampleRate * 0.020));
+      let energy = 0;
+      for(let i=end-recent; i<end; i++) energy += buf[i]*buf[i];
+      const gate = Number(this.els.sensitivity.value);
+      if(energy < recent*gate*gate) return null;
 
-      let start = 0;
-      let end = buf.length - 1;
-      const threshold = 0.2;
-      for(let i=0;i<buf.length/2;i++){
-        if(Math.abs(buf[i]) < threshold){ start = i; break; }
-      }
-      for(let i=1;i<buf.length/2;i++){
-        if(Math.abs(buf[buf.length - i]) < threshold){ end = buf.length - i; break; }
-      }
-
-      const size = end - start;
-      if(size < 32) return null;
-      const minLag = Math.max(1, Math.floor(sampleRate / this.MAX_FREQ));
-      const maxLag = Math.min(size - 2, Math.ceil(sampleRate / this.MIN_FREQ));
-      let best = -1;
-      let max = -1;
-      let previous = 1;
-      let foundValley = false;
-      const corrs = new Map();
-
-      for(let lag=minLag; lag<=maxLag; lag++){
-        let sum = 0;
-        const limit = size - lag;
-        for(let i=0; i<limit; i++){
-          sum += Math.abs(buf[start + i] - buf[start + i + lag]);
+      // Normalized square difference. Use more history only for low notes.
+      let previous = 0;
+      const span = Math.min(end, Math.round(sampleRate * 0.050));
+      for(let i=end-span; i<end-recent; i++) previous += buf[i]*buf[i];
+      const windowSize = previous*recent > 0.6*energy*(span-recent) ? span : recent;
+      const first = Math.floor(sampleRate / this.MAX_FREQ);
+      const last = Math.min(Math.ceil(sampleRate / this.MIN_FREQ), Math.floor(end/3)-1);
+      if(!this.scores || this.scores.length < last+2) this.scores = new Float64Array(last+2);
+      const scores = this.scores;
+      let best = 0, searched = first;
+      for(let lag=first-1; lag<=last+1; lag++){
+        const start = end - Math.max(windowSize-lag, lag);
+        let xy=0, power=0;
+        for(let i=start; i<end; i++){
+          const x=buf[i], y=buf[i-lag];
+          xy += x*y;
+          power += x*x+y*y;
         }
-        const corr = 1 - (sum / limit);
-        corrs.set(lag, corr);
-        if(corr > previous) foundValley = true;
-        if(foundValley && corr > max){
-          max = corr;
-          best = lag;
+        scores[lag] = power ? 2*xy/power : 0;
+        const k=lag-1;
+        searched=k;
+        if(k>=first && scores[k]>scores[k-1] && scores[k]>=scores[lag]){
+          best = Math.max(best,scores[k]);
         }
-        previous = corr;
+        // A strong peak with no plausible shorter rival needs no longer search.
+        if(best>0.995) break;
       }
-      if(best <= 0 || max < 0.28) return null;
-
-      const x1 = corrs.get(best - 1) ?? corrs.get(best);
-      const x2 = corrs.get(best);
-      const x3 = corrs.get(best + 1) ?? corrs.get(best);
-      const shift = (x3 - x1) / (2 * (2 * x2 - x1 - x3));
-      return sampleRate / (best + (Number.isFinite(shift) ? shift : 0));
+      if(best<0.85) return null;
+      for(let k=first; k<=searched; k++){
+        const l=scores[k-1], m=scores[k], r=scores[k+1];
+        if(m>=best-0.018 && m>l && m>=r){
+          const shift = (r-l)/(2*(2*m-l-r));
+          return sampleRate/(k+shift);
+        }
+      }
+      return null;
     },
 
     tick(now){
