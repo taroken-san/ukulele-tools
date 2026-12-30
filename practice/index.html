@@ -257,8 +257,8 @@
       </div>
 
       <div class="field">
-        <label>感度（反応しにくい時は左へ）</label>
-        <input id="sensitivity" type="range" min="0.002" max="0.08" value="0.006" step="0.002">
+        <label for="sensitivity">マイク感度（左ほど小さな音を拾います）</label>
+        <input id="sensitivity" type="range" min="0.0005" max="0.08" value="0.002" step="0.0005">
       </div>
     </aside>
   </section>
@@ -606,7 +606,7 @@ const PracticeTools = {
       els.stopRefBtn.addEventListener("click", () => this.stopReference());
       window.addEventListener("pagehide", () => {
         this.stopReference();
-        if(this.state.running) this.stopMic();
+        this.stopMic();
       });
       this.updateSanshin();
       this.renderStrings();
@@ -713,15 +713,20 @@ const PracticeTools = {
         return;
       }
       if(this.state.running) return;
+      if(this.pendingMic) return;
+      const request = this.pendingMic = {};
       this.state.manualStop = false;
       try{
         this.state.audio = this.state.audio || new (window.AudioContext || window.webkitAudioContext)();
         const resumeP = this.state.audio.state === "suspended" ? this.state.audio.resume() : Promise.resolve();
-        this.state.stream = await navigator.mediaDevices.getUserMedia({
+        const stream = await navigator.mediaDevices.getUserMedia({
           audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:true}
         });
+        if(this.pendingMic !== request){ stream.getTracks().forEach(t=>t.stop()); return; }
+        this.state.stream = stream;
         await resumeP;
         if(this.state.audio.state === "suspended"){ try{ await this.state.audio.resume(); }catch(e){} }
+        if(this.pendingMic !== request) return;
         this.state.source = this.state.audio.createMediaStreamSource(this.state.stream);
         this.state.analyser = this.state.audio.createAnalyser();
         this.state.analyser.fftSize = Math.max(4096,
@@ -735,14 +740,20 @@ const PracticeTools = {
         els.status.textContent = "入力レベルが動けばマイクは効いています。動かない時はSafari/Chromeで開き、許可を確認してください。";
         this.tick(performance.now());
       }catch(err){
+        if(this.pendingMic !== request) return;
+        this.stopMic();
         const denied = err && (err.name === "NotAllowedError" || err.name === "SecurityError");
         els.status.innerHTML = denied
           ? '<span class="error">マイクが許可されていません。①LINE等のアプリ内ブラウザではなくSafari/Chromeで開く ②初回の許可ダイアログで「許可」 ③iPhoneは 設定→Safari→マイク／設定→該当ブラウザ でマイクを確認してください。</span>'
           : `<span class="error">マイクを開始できませんでした: ${err.message}</span>`;
+      }finally{
+        if(this.pendingMic === request) this.pendingMic = null;
       }
     },
 
     stopMic(){
+      this.pendingMic = null;
+      this.showWaiting();
       this.state.running = false;
       cancelAnimationFrame(this.state.raf);
       if(this.state.stream) this.state.stream.getTracks().forEach(t => t.stop());
@@ -763,12 +774,12 @@ const PracticeTools = {
       const recent = Math.min(end, Math.round(sampleRate * 0.020));
       let energy = 0;
       for(let i=end-recent; i<end; i++) energy += buf[i]*buf[i];
-      const gate = Number(this.els.sensitivity.value);
+      const gate = Number(this.els.sensitivity.value) * (this.holding ? 0.65 : 1);
       if(energy < recent*gate*gate) return null;
 
       // Normalized square difference. Use more history only for low notes.
       let previous = 0;
-      const span = Math.min(end, Math.round(sampleRate * 0.050));
+      const span = Math.min(end, Math.round(sampleRate * 0.065));
       for(let i=end-span; i<end-recent; i++) previous += buf[i]*buf[i];
       const windowSize = previous*recent > 0.6*energy*(span-recent) ? span : recent;
       const first = Math.floor(sampleRate / this.MAX_FREQ);
@@ -793,11 +804,16 @@ const PracticeTools = {
         // A strong peak with no plausible shorter rival needs no longer search.
         if(best>0.995) break;
       }
-      if(best<0.85) return null;
+      if(best < (windowSize===recent ? 0.85 : 0.78)) return null;
       for(let k=first; k<=searched; k++){
         const l=scores[k-1], m=scores[k], r=scores[k+1];
         if(m>=best-0.018 && m>l && m>=r){
-          const shift = (r-l)/(2*(2*m-l-r));
+          // Fit a wider peak for sustained notes when noise distorts adjacent samples.
+          const d = windowSize > recent ? Math.min(4, Math.floor(k/40), k-first, searched-k) : 1;
+          let shift = (r-l)/(2*(2*m-l-r));
+          if(d>1 && m>scores[k-d] && m>scores[k+d]){
+            shift = d*(scores[k+d]-scores[k-d])/(2*(2*m-scores[k-d]-scores[k+d]));
+          }
           return sampleRate/(k+shift);
         }
       }
@@ -817,11 +833,18 @@ const PracticeTools = {
           rms = Math.sqrt(rms / this.state.buffer.length);
           this.state.levelPeak = Math.max(rms, (this.state.levelPeak || 0) * 0.88);
           this.els.micLevelBar.style.width = Math.min(100, Math.round(this.state.levelPeak * 700)) + "%";
+          this.holding = now < this.holdUntil && this.lastTarget === this.state.targetMidi;
           const freq = this.autoCorrelate(this.state.buffer, this.state.audio.sampleRate);
           if(freq && freq > this.MIN_FREQ && freq < this.MAX_FREQ){
             const target = this.closestTargetMidi(freq);
             const cents = Math.max(-50, Math.min(50, this.centsOff(freq, target)));
+            this.holdUntil = now + 180;
+            this.lastTarget = this.state.targetMidi;
+            this.els.freqText.style.opacity = "";
             this.updateReadout(freq, target, cents);
+          }else if(this.holding){
+            this.els.freqText.style.opacity = "0.55";
+            this.els.judgeText.textContent = "直前の音程";
           }else{
             this.showWaiting();
           }
@@ -834,6 +857,8 @@ const PracticeTools = {
     },
 
     showWaiting(){
+      this.holdUntil = 0;
+      this.els.freqText.style.opacity = "";
       this.els.freqText.textContent = "-- Hz";
       this.els.centText.textContent = "-- cents";
       this.els.centText.className = "cents";
@@ -1267,9 +1292,27 @@ PracticeTools.metronome = {
     this.playOsc(time, accent ? 900 : 650, "triangle", 0.05, vol);
   },
 
+  async openClicks(){
+    const s = this.state;
+    const request = s.pendingStart = {};
+    await this.ensureAudio();
+    if(s.pendingStart !== request) return false;
+    s.pendingStart = null;
+    s.clickBus = s.audio.createGain();
+    s.clickBus.connect(s.audio.destination);
+    return true;
+  },
+
+  closeClicks(){
+    const s = this.state;
+    s.pendingStart = null;
+    if(s.clickBus) s.clickBus.disconnect();
+    s.clickBus = null;
+  },
+
   async startPoly(){
     if(this.state.running) this.stop();
-    await this.ensureAudio();
+    if(!await this.openClicks()) return;
     this.setupPoly();
     const p = this.state.poly;
     p.running = true;
@@ -1284,6 +1327,7 @@ PracticeTools.metronome = {
   },
 
   stopPoly(){
+    if(this.state.poly.running) this.closeClicks();
     const p = this.state.poly;
     p.running = false;
     clearTimeout(p.timer);
@@ -1311,6 +1355,7 @@ PracticeTools.metronome = {
         this.playPolyLow(t, j === 0);
         p.queue.push({voice:"lo", index:j, time:t});
       }
+      p.queue.sort((a,b) => a.time - b.time);
       p.nextCycleTime += T;
       p.cycleCount++;
       if(s.autoUp && s.bpm < s.autoMax && p.cycleCount % s.autoBars === 0){
@@ -1354,7 +1399,7 @@ PracticeTools.metronome = {
     gain.gain.setValueAtTime(0.0001, time);
     gain.gain.exponentialRampToValueAtTime(Math.max(0.0005, vol), time + 0.002);
     gain.gain.exponentialRampToValueAtTime(0.0001, time + decay);
-    osc.connect(gain).connect(s.audio.destination);
+    osc.connect(gain).connect(s.clickBus);
     osc.start(time);
     osc.stop(time + decay + 0.02);
   },
@@ -1366,7 +1411,7 @@ PracticeTools.metronome = {
     gain.gain.setValueAtTime(0.0001, time);
     gain.gain.exponentialRampToValueAtTime(Math.max(0.0005, vol), time + 0.002);
     gain.gain.exponentialRampToValueAtTime(0.0001, time + decay);
-    gain.connect(s.audio.destination);
+    gain.connect(s.clickBus);
     [560, 845].forEach(f => {
       const o = s.audio.createOscillator();
       o.type = "square";
@@ -1388,7 +1433,7 @@ PracticeTools.metronome = {
     const gain = s.audio.createGain();
     gain.gain.setValueAtTime(Math.max(0.0005, vol), time);
     gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.045);
-    src.connect(bp).connect(gain).connect(s.audio.destination);
+    src.connect(bp).connect(gain).connect(s.clickBus);
     src.start(time);
     src.stop(time + 0.06);
   },
@@ -1403,7 +1448,7 @@ PracticeTools.metronome = {
     gain.gain.setValueAtTime(0.0001, time);
     gain.gain.exponentialRampToValueAtTime(Math.max(0.0008, vol), time + 0.005);
     gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.18);
-    osc.connect(gain).connect(s.audio.destination);
+    osc.connect(gain).connect(s.clickBus);
     osc.start(time);
     osc.stop(time + 0.2);
   },
@@ -1419,7 +1464,7 @@ PracticeTools.metronome = {
     const gain = s.audio.createGain();
     gain.gain.setValueAtTime(Math.max(0.0005, vol * 0.6), time);
     gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.02);
-    src.connect(hp).connect(gain).connect(s.audio.destination);
+    src.connect(hp).connect(gain).connect(s.clickBus);
     src.start(time);
     src.stop(time + 0.03);
   },
@@ -1481,7 +1526,7 @@ PracticeTools.metronome = {
 
   async start(){
     if(this.state.poly.running) this.stopPoly();
-    await this.ensureAudio();
+    if(!await this.openClicks()) return;
     const s = this.state;
     s.running = true;
     s.currentStep = 0;
@@ -1499,6 +1544,7 @@ PracticeTools.metronome = {
   },
 
   stop(){
+    if(this.state.running) this.closeClicks();
     const s = this.state;
     s.running = false;
     clearTimeout(s.timer);
@@ -1601,13 +1647,17 @@ PracticeTools.looper = {
     const st = this.state;
     st.audio = st.audio || new (window.AudioContext || window.webkitAudioContext)();
     const resumeP = st.audio.state === "suspended" ? st.audio.resume() : Promise.resolve();
+    const request = st.graphRequest = {};
     if(needMic && !st.stream){
-      st.stream = await navigator.mediaDevices.getUserMedia({
+      const stream = await navigator.mediaDevices.getUserMedia({
         audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:true}
       });
+      if(st.graphRequest !== request){ stream.getTracks().forEach(t=>t.stop()); return null; }
+      st.stream = stream;
     }
     await resumeP;
     if(st.audio.state === "suspended"){ try{ await st.audio.resume(); }catch(e){} }
+    if(st.graphRequest !== request) return null;
     st.sampleRate = st.audio.sampleRate;
     if(!st.processor){
       st.processor = st.audio.createScriptProcessor(2048, 1, 1);
@@ -1659,8 +1709,8 @@ PracticeTools.looper = {
 
   async onRec(){
     const st = this.state;
-    if(st.busy) return;
-    st.busy = true;
+    if(st.busy || st.syncFirstActive) return;
+    const token = st.busy = {};
     try{
       if(!st.loopDefined && !st.recording){
         if(st.mode === "sync") await this.startSyncFirst();
@@ -1673,13 +1723,13 @@ PracticeTools.looper = {
         this.stopOverdub();
       }
     }finally{
-      st.busy = false;
+      if(st.busy === token) st.busy = false;
     }
   },
 
   async startSyncFirst(){
     try{
-      await this.ensureGraph(true);
+      if(!await this.ensureGraph(true)) return;
     }catch(err){ this.micError(err); return; }
     const st = this.state;
     st.loopLen = Math.round(st.bars * this.beatsPerBar() * (60 / this.bpm()) * st.sampleRate);
@@ -1696,7 +1746,7 @@ PracticeTools.looper = {
 
   async startFreeFirst(){
     try{
-      await this.ensureGraph(true);
+      if(!await this.ensureGraph(true)) return;
     }catch(err){ this.micError(err); return; }
     const st = this.state;
     st.recordBuf = new Float32Array(Math.floor(this.MAX_SECONDS * st.sampleRate));
@@ -1723,7 +1773,7 @@ PracticeTools.looper = {
 
   async startOverdub(){
     try{
-      await this.ensureGraph(true);
+      if(!await this.ensureGraph(true)) return;
     }catch(err){ this.micError(err); return; }
     const st = this.state;
     st.currentLayer = new Float32Array(st.loopLen);
@@ -1746,10 +1796,10 @@ PracticeTools.looper = {
 
   async togglePlay(){
     const st = this.state;
-    if(!st.loopDefined || st.recording) return;
+    if(!st.loopDefined || st.recording || st.busy) return;
     if(!st.playing){
       try{
-        await this.ensureGraph(false);
+        if(!await this.ensureGraph(false)) return;
       }catch(err){ this.micError(err); return; }
       st.playing = true;
       cancelAnimationFrame(st.raf);
@@ -1778,6 +1828,9 @@ PracticeTools.looper = {
   clear(){
     const st = this.state;
     this.stopClicks();
+    st.graphRequest = null;
+    st._commit = st._recFull = false;
+    cancelAnimationFrame(st.raf);
     st.layers = [];
     st.currentLayer = null;
     st.recordBuf = null;
@@ -1794,6 +1847,15 @@ PracticeTools.looper = {
   stopAll(){
     const st = this.state;
     this.stopClicks();
+    st.graphRequest = null;
+    st.busy = false;
+    st.currentLayer = st.recordBuf = null;
+    st._commit = st._recFull = false;
+    if(!st.layers.length){
+      st.loopDefined = false;
+      st.loopLen = st.playPos = 0;
+      this.els.progress.style.width = "0%";
+    }
     st.playing = false;
     st.recording = false;
     st.syncFirstActive = false;
@@ -1806,6 +1868,9 @@ PracticeTools.looper = {
   startClicks(){
     const st = this.state;
     if(!st.audio || !(st.clickWhileRec && st.mode === "sync")) return;
+    this.stopClicks();
+    st.clickBus = st.audio.createGain();
+    st.clickBus.connect(st.audio.destination);
     st.clickNext = st.audio.currentTime + 0.06;
     st.clickBeat = 0;
     this.clickSchedule();
@@ -1831,12 +1896,17 @@ PracticeTools.looper = {
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(0.28, t + 0.002);
     g.gain.exponentialRampToValueAtTime(0.0001, t + 0.03);
-    o.connect(g).connect(st.audio.destination);
+    o.connect(g).connect(st.clickBus);
     o.start(t);
     o.stop(t + 0.05);
   },
 
-  stopClicks(){ clearTimeout(this.state.clickTimer); },
+  stopClicks(){
+    const st = this.state;
+    clearTimeout(st.clickTimer);
+    if(st.clickBus) st.clickBus.disconnect();
+    st.clickBus = null;
+  },
 
   draw(){
     const st = this.state;
@@ -1851,7 +1921,7 @@ PracticeTools.looper = {
         this.els.status.textContent = `上限${this.MAX_SECONDS}秒に達したのでループを確定しました。`;
       }
     }
-    if(st._commit){ st._commit = false; this.updateUI(); }
+    if(st._commit){ st._commit = false; this.stopClicks(); this.updateUI(); }
     if(st.playing || st.recording){
       st.raf = requestAnimationFrame(() => this.draw());
     }
@@ -1871,6 +1941,7 @@ PracticeTools.looper = {
     else if(st.loopDefined && st.playing){ mainText = "再生中"; bigText = "● 重ね録り"; }
     else if(st.loopDefined && !st.playing){ mainText = "停止中"; bigText = "● 重ね録り"; }
     els.main.textContent = mainText;
+    els.big.disabled = els.fab.disabled = st.syncFirstActive;
     els.big.textContent = bigText;
     els.big.className = bigClass;
     els.fab.textContent = bigText;
@@ -1908,11 +1979,12 @@ function showTab(which){
   document.getElementById("metroFab").hidden = which !== "metro";
   document.getElementById("loopFab").hidden = which !== "looper";
   if(which !== "metro"){
+    PracticeTools.metronome.state.pendingStart = null;
     if(PracticeTools.metronome.state.running) PracticeTools.metronome.stop();
     if(PracticeTools.metronome.state.poly.running) PracticeTools.metronome.stopPoly();
   }
   if(which !== "tuner"){
-    if(PracticeTools.tuner.state.running) PracticeTools.tuner.stopMic();
+    PracticeTools.tuner.stopMic();
     PracticeTools.tuner.stopReference();
   }else if(!PracticeTools.tuner.state.running && !PracticeTools.tuner.state.manualStop){
     PracticeTools.tuner.startMic();
@@ -1925,6 +1997,7 @@ document.getElementById("tabTuner").addEventListener("click", () => showTab("tun
 document.getElementById("tabMetro").addEventListener("click", () => showTab("metro"));
 document.getElementById("tabLooper").addEventListener("click", () => showTab("looper"));
 window.addEventListener("pagehide", () => {
+  PracticeTools.metronome.state.pendingStart = null;
   PracticeTools.metronome.stop();
   PracticeTools.metronome.stopPoly();
   PracticeTools.looper.stopAll();
