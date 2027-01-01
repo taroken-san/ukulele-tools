@@ -284,6 +284,25 @@
 <div class="session-tabs" id="sessionTabs"></div>
 
 <button type="button" class="btn-ghost" id="btnReceiptHistory">出欠・月謝一覧（閲覧専用）</button>
+<style>
+#dcStart{display:block;margin:10px auto;padding:11px 25px;background:#075f58;color:white;border:0;border-radius:12px;font-weight:bold;font-size:16px}
+#dc{width:min(94vw,460px);max-height:88dvh;border:0;border-radius:18px;padding:18px;box-sizing:border-box;color:#163837;overflow:auto;overscroll-behavior:contain}
+#dc::backdrop{background:#0c2529a8}
+#dc *{box-sizing:border-box;overflow-wrap:anywhere}
+#dc h2{margin:0 0 8px;font-size:21px}
+#dc p{margin:10px 0;line-height:1.55}
+#dc button,#dc input,#dc select{min-height:44px;border:1px solid #93b7b1;border-radius:9px;padding:8px;font-size:16px;background:white;color:#164742}
+#dc button{width:100%;margin:5px 0;font-weight:bold}
+#dc button.main{background:#08685d;color:white}
+#dc button:disabled{opacity:.55}
+#dc label{display:flex;align-items:center;justify-content:space-between;gap:5px;margin:7px 0}
+#dc input{width:50%;text-align:right}
+#dc select{max-width:70%}
+#dc [role=alert]{color:#932e14;font-weight:bold}
+#dc .summary{background:#ecf6f2;padding:12px;border-radius:10px;font-weight:bold}
+</style>
+<button id="dcStart" type="button">本日の締め</button>
+<dialog id="dc" aria-label="本日の締め"></dialog>
 <div class="wrap" id="content"></div>
 
 <div class="save-bar">
@@ -1878,6 +1897,167 @@ const attendanceHistoryView = (() => {
   bind();
   return {open};
 })();
+
+</script>
+<script>
+;(()=>{
+'use strict'
+const box=document.querySelector('#dc')
+const rooms='横浜 町田 阪東橋 平塚 上大岡 長津田 永山 青葉台 茅ヶ崎 藤沢 東戸塚 町田木曽 町田森野 池上 ルーサ'.split(' ')
+const labels={tuition:'月謝',facility:'施設費',admission:'入会金',trial:'体験料',materials:'教材費',goods:'楽器・物販',other:'その他'}
+const keys=Object.keys(labels),fmt=n=>n.toLocaleString('ja-JP')+' 円'
+const today=()=>new Date(Date.now()+32400000).toISOString().slice(0,10)
+const need=(ok,msg)=>{if(!ok)throw Error(msg)}
+function el(tag,text,parent=box,cls=''){
+ const e=document.createElement(tag);e.textContent=text;e.className=cls;parent.append(e);return e
+}
+let changed=false,msg,date,who,seq,fp,ready=false
+function button(t,action,cls=''){
+ const b=el('button',t,box,cls);b.type='button'
+ b.onclick=()=>{msg.textContent='';try{action()}catch(e){msg.textContent=e.message;msg.scrollIntoView({block:'nearest'})}}
+}
+function heading(){
+ box.replaceChildren();el('h2','本日の締め')
+ msg=el('p','');msg.setAttribute('role','alert')
+ button('閉じる',()=>{if(discard())box.close()})
+}
+function discard(){return !changed||confirm('締め票の入力内容は消えます。閉じますか？')}
+function check(){
+ need(who&&who===store.teacherId,'設定で講師を選択してください。')
+ need(!dirty&&!saving&&!reloadPending&&!hasUnsavedFromLastTime()&&seq===editSeq&&fp===currentBaseFp()&&fp!=null,'出席表の保存・読み込みを済ませ、締めを開き直してください。')
+ need(date===today(),'日付が変わりました。控えを残して管理者に確認してください。')
+}
+function field(parent,title,type='text'){
+ const l=el('label',title,parent),e=el('input','',l)
+ e.type=type;e.autocomplete='off'
+ if(type==='text'){e.inputMode='numeric';e.placeholder='円'}
+ return e
+}
+function amount(input,required=false){
+ const s=input.value.trim().replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248))
+ if(!s&&!required)return 0
+ if(!/^(0|[1-9]\d{0,8})$/.test(s)){input.focus();throw Error(input.parentNode.textContent+' は整数で0〜999999999を入力してください。')}
+ return Number(s)
+}
+function reference(){
+ const lines=new Map()
+ for(const [cid,years] of Object.entries(store.records||{})){
+  const c=store.classes.find(x=>x.id===cid)
+  function add(sid,d,period,kind){
+   if(d!==date)return
+   const key=JSON.stringify([cid,sid,period,kind])
+   const text=(c?.name||'所属要確認')+' ／ '+period+' '+kind
+   lines.set(key,lines.has(key)?text+'（重複要確認）':text)
+  }
+  for(const [y,yr] of Object.entries(years)){
+   if(!/^\d{4}$/.test(y))continue
+   for(const [s,d] of Object.entries(yr._facility||{}))add(s,d,y+'年','施設費')
+   for(const [m,month] of Object.entries(yr))if(/^\d+$/.test(m))
+    for(const [session,rec] of Object.entries(month))if(/^\d+$/.test(session))
+     for(const [s,d] of Object.entries(rec.pay||{}))add(s,d,y+'年'+m+'月','月謝')
+  }
+ }
+ const details=el('details','')
+ el('summary','選択中の本日受領記録（全教室・参考 '+lines.size+' 件）',details)
+ for(const [text,n] of linesToCounts(lines))el('p',text+' × '+n,details)
+ el('p','端末内の対象年月別件数です。重複や未反映を確認し、この教室で受け取った現金だけを下に入力してください。自動加算はありません。',details)
+}
+function linesToCounts(lines){
+ const counts=new Map()
+ for(const line of lines.values())counts.set(line,(counts.get(line)||0)+1)
+ return counts
+}
+function open(){
+ heading();date=today();who=store.teacherId;seq=editSeq;fp=currentBaseFp()
+ box.showModal()
+ try{check()}catch(e){msg.textContent=e.message;return}
+ el('p',date+'（日本時間） ｜ '+who+' が取りまとめ',box,'summary')
+ el('p','最後の方が1台で全員分を入力します。講師名は自己申告です。管理者照合前の参考票です。サーバー送信・自動保存はありません。再読込前に控えを残してください。')
+ const l=el('label','教室'),sel=el('select','',l)
+ el('option','選択してください',sel).value=''
+ for(const room of rooms)el('option',room,sel)
+ const count=field(box,'担当人数（自分含む）');count.placeholder='人'
+ const cash=field(box,'実査額（現金）')
+ el('p','釣銭準備金を除いて先に数えます。返金・出金・教室不明の分があれば締めずに管理者へ確認してください。')
+ button('担当別の入力へ',()=>{
+  check();need(rooms.includes(sel.value),'教室を選択してください。')
+  const people=new Map(teacherList.map(t=>[t.id,t.name||t.id]));people.set(who,who)
+  const n=amount(count,true)
+  need(n>=1&&n<=people.size,'人数は講師一覧の範囲で指定してください。一覧不足時は読み込みを確認してください。')
+  const actual=amount(cash,true)
+  changed=true;entry(sel.value,n,actual,people)
+ },'main')
+}
+function entry(room,n,cash,people){
+ heading();el('p',date+' ｜ '+room+' ｜ '+n+' 人',box,'summary')
+ reference()
+ el('p','各担当と受領日・対象月・金額を読み合わせ、現金があった費目だけ入力します。空欄は0円です。楽器・物販は金額のみ。')
+ const rows=[]
+ for(let i=0;i<n;i++){
+  const group=el('section','')
+  const l=el('label','担当 '+(i+1),group),sel=el('select','',l)
+  el('option','選択',sel).value=''
+  for(const [id,name] of people)el('option',name,sel).value=id
+  if(!i){sel.value=who;sel.disabled=true}
+  const fields=Object.fromEntries(keys.map(k=>[k,field(group,labels[k])]))
+  const ack=field(group,'本人と対象月・実額を確認（0円も確認）','checkbox')
+  group.oninput=e=>{if(e.target!==ack)ack.checked=false}
+  rows.push({sel,fields,ack})
+ }
+ let exported=false;const complete=field(box,'本日の全担当・教室・受領記録を照合済み','checkbox')
+ const summary=el('div',''),actions=el('div','')
+ function reset(){summary.replaceChildren();actions.replaceChildren();ready=false}
+ box.oninput=e=>{changed=true;reset();if(e.target!==complete)complete.checked=false}
+ function collect(){
+  check()
+  const totals=Object.fromEntries(keys.map(k=>[k,0])),used=new Set(),list=[]
+  for(const {sel,fields,ack} of rows){
+   need(sel.value&&!used.has(sel.value),'未選択または重複した担当があります。')
+   used.add(sel.value)
+   let subtotal=0
+   for(const k of keys){const v=amount(fields[k]);totals[k]+=v;subtotal+=v}
+   need(ack.checked,'未確認の担当があります。0円の場合も確認が必要です。')
+   list.push(people.get(sel.value)+'　'+fmt(subtotal))
+  }
+  need(complete.checked,'全員分の確認が必要です。')
+  const total=keys.reduce((a,k)=>a+totals[k],0)
+  need(total<=999999999,'合計額が上限を超えています。')
+  need(total===cash,'実査額と合いません。控えと現金を再確認し、解消しない場合は管理者へご連絡ください。')
+  return {totals,total,list}
+ }
+ button('実査額と照合',()=>{
+  if(exported)return;reset()
+  const snapshot=collect()
+  for(const line of snapshot.list)el('p',line,summary)
+  for(const k of keys)el('p',labels[k]+'　'+fmt(snapshot.totals[k]),summary)
+  el('p',date+' '+room+'　実査一致 '+fmt(cash),summary,'summary')
+  el('p','個人名なしの参考票です。金額は機密です。共有先やクラウドに保存せず、許可された方法で管理者に手渡し、取込を確認してください。自動提出されません。',summary)
+  const out=el('button','締め票を保存（JSON）',actions,'main')
+  ready=true
+  out.onclick=()=>{
+   try{
+    need(ready&&JSON.stringify(collect())===JSON.stringify(snapshot),'再照合してください。')
+    if(!confirm(date+' '+room+' '+fmt(cash)+' の締め票をこの端末に保存しますか？'))return
+    check()
+    const id='dc-'+crypto.randomUUID().replaceAll('-','')
+    const data={schema:'daily-close-v2',id,revision:1,date,room,...snapshot.totals,total:cash,cash,status:'closed'}
+    const url=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}))
+    const a=el('a','再ダウンロード（同じ票）',actions)
+    a.download=id+'.json';a.href=url;out.disabled=true;out.textContent='保存先を確認してください'
+    a.click();box.querySelectorAll("button.main").forEach(b=>b.disabled=true);setTimeout(()=>{URL.revokeObjectURL(url);a.remove()},120000)
+    box.querySelectorAll('input,select').forEach(e=>e.disabled=true)
+    exported=true;changed=false;ready=false
+   }catch(e){msg.textContent=e.message;msg.scrollIntoView()}
+  }
+ },'main')
+ box.append(summary,actions);box.scrollTop=0
+}
+box.oninput=()=>{changed=true}
+box.oncancel=e=>{if(!discard())e.preventDefault()}
+box.onclose=()=>{box.replaceChildren();changed=false;ready=false;box.oninput=()=>{changed=true}}
+window.addEventListener('beforeunload',e=>{if(changed){e.preventDefault();e.returnValue=''}})
+document.querySelector('#dcStart').onclick=open
+})()
 
 </script>
 </body>
