@@ -1972,7 +1972,7 @@ function open(){
  box.showModal()
  try{check()}catch(e){msg.textContent=e.message;return}
  el('p',date+'（日本時間） ｜ '+who+' が取りまとめ',box,'summary')
- el('p','最後の方が1台で全員分を入力します。講師名は自己申告です。管理者照合前の参考票です。サーバー送信・自動保存はありません。再読込前に控えを残してください。')
+ el('p','最後の方が1台で全員分を入力します。講師名は自己申告です。管理者照合前の参考票です。サーバー送信・自動保存はありません。再読込で入力は消えます。再作成の前に、同じ日・教室の票が保存済みでないか確認してください。')
  const l=el('label','教室'),sel=el('select','',l)
  el('option','選択してください',sel).value=''
  for(const room of rooms)el('option',room,sel)
@@ -1988,8 +1988,52 @@ function open(){
   changed=true;entry(sel.value,n,actual,people)
  },'main')
 }
-function entry(room,n,cash,people){
+// Keep excluded rows in this open dialog only. Never copy a confirmation.
+function adjust(room,cash,people,active,excluded){
+ heading();box.scrollTop=0;ready=false
+ box.oninput=()=>{changed=true}
+ el('p',date+' ｜ '+room,box,'summary')
+ const actual=field(box,'実査額（現金）');actual.value=cash
+ const count=field(box,'担当人数（自分含む）');count.value=active.length
+ el('p','人数を減らすときは外す担当を選択してください。増やすときは除外した担当を選んで戻せます。残りは空欄で追加します。')
+ const choose=(r,i,restore)=>{
+  const detail=r.values.map((v,j)=>v.trim()?labels[keys[j]]+' '+v+'円':'').filter(Boolean)
+  const name=people.get(r.id)||'未選択'
+  const text=(restore?'戻す':'外す')+' ｜ '+name+'（'+(i+1)+'）'
+  const toggle=field(box,text,'checkbox')
+  el('p',detail.join(' ／ ')||'金額入力なし')
+  return {toggle,name}
+ }
+ const remove=active.map((r,i)=>i?choose(r,i,false):null)
+ const restore=excluded.map((r,i)=>choose(r,i,true))
+ button('修正を反映して担当別の入力へ',()=>{
+  check()
+  const next=amount(count,true),sum=amount(actual,true)
+  need(next>=1&&next<=people.size,'講師一覧の範囲で人数を指定してください。')
+  const drop=i=>remove[i]?.toggle.checked,add=i=>restore[i].toggle.checked
+  const kept=active.filter((r,i)=>!drop(i)),gone=active.filter((r,i)=>drop(i))
+  const restored=excluded.filter((r,i)=>add(i)),rest=excluded.filter((r,i)=>!add(i))
+  need(gone.length===Math.max(0,active.length-next),'人数の減少分だけ外す担当を選んでください。')
+  need(kept.length+restored.length<=next,'戻す担当が多すぎます。人数を確認してください。')
+  if(gone.length&&!confirm(gone.map(r=>people.get(r.id)||'未選択').join('、')+' を合計から外しますか？'))return
+  const nextRows=[...kept,...restored]
+  while(nextRows.length<next)nextRows.push(null)
+  entry(room,next,sum,people,[...nextRows,...gone,...rest])
+ },'main')
+ button('修正を取り消して戻る',()=>entry(room,active.length,cash,people,[...active,...excluded]))
+}
+function entry(room,n,cash,people,draft=[]){
  heading();el('p',date+' ｜ '+room+' ｜ '+n+' 人',box,'summary')
+ const back=el('button','実査額・担当人数を修正')
+ back.type='button'
+ back.onclick=()=>{
+  if(exported)return
+  const saved=rows.map(({sel,fields})=>({
+   id:sel.value, values:keys.map(k=>fields[k].value)
+  }))
+  adjust(room,cash,people,saved,draft.slice(n))
+ }
+ if(draft.length)el('p','入力を引き継ぎました。担当ごとに金額を再確認してください。')
  reference()
  el('p','各担当と受領日・対象月・金額を読み合わせ、現金があった費目だけ入力します。空欄は0円です。楽器・物販は金額のみ。')
  const rows=[]
@@ -2000,6 +2044,10 @@ function entry(room,n,cash,people){
   for(const [id,name] of people)el('option',name,sel).value=id
   if(!i){sel.value=who;sel.disabled=true}
   const fields=Object.fromEntries(keys.map(k=>[k,field(group,labels[k])]))
+  if(draft[i]){
+   sel.value=draft[i].id
+   keys.forEach((k,j)=>fields[k].value=draft[i].values[j])
+  }
   const ack=field(group,'本人と対象月・実額を確認（0円も確認）','checkbox')
   group.oninput=e=>{if(e.target!==ack)ack.checked=false}
   rows.push({sel,fields,ack})
@@ -2032,22 +2080,40 @@ function entry(room,n,cash,people){
   for(const k of keys)el('p',labels[k]+'　'+fmt(snapshot.totals[k]),summary)
   el('p',date+' '+room+'　実査一致 '+fmt(cash),summary,'summary')
   el('p','個人名なしの参考票です。金額は機密です。共有先やクラウドに保存せず、許可された方法で管理者に手渡し、取込を確認してください。自動提出されません。',summary)
+  let ticket
   const out=el('button','締め票を保存（JSON）',actions,'main')
   ready=true
   out.onclick=()=>{
    try{
-    need(ready&&JSON.stringify(collect())===JSON.stringify(snapshot),'再照合してください。')
-    if(!confirm(date+' '+room+' '+fmt(cash)+' の締め票をこの端末に保存しますか？'))return
-    check()
-    const id='dc-'+crypto.randomUUID().replaceAll('-','')
-    const data={schema:'daily-close-v2',id,revision:1,date,room,...snapshot.totals,total:cash,cash,status:'closed'}
-    const url=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}))
-    const a=el('a','再ダウンロード（同じ票）',actions)
-    a.download=id+'.json';a.href=url;out.disabled=true;out.textContent='保存先を確認してください'
-    a.click();box.querySelectorAll("button.main").forEach(b=>b.disabled=true);setTimeout(()=>{URL.revokeObjectURL(url);a.remove()},120000)
-    box.querySelectorAll('input,select').forEach(e=>e.disabled=true)
-    exported=true;changed=false;ready=false
-   }catch(e){msg.textContent=e.message;msg.scrollIntoView()}
+    if(!ticket){
+     need(ready&&JSON.stringify(collect())===JSON.stringify(snapshot),'再照合してください。')
+     if(!confirm(date+' '+room+' '+fmt(cash)+' の締め票をこの端末に保存しますか？'))return
+     check()
+     const id='dc-'+crypto.randomUUID().replaceAll('-','')
+     const data={schema:'daily-close-v2',id,revision:1,date,room,...snapshot.totals,total:cash,cash,status:'closed'}
+     ticket={file:id+'.json',body:JSON.stringify(data)}
+     exported=true;changed=true;ready=false
+     box.querySelectorAll('input,select,button.main').forEach(e=>e.disabled=true)
+     back.disabled=true
+     out.disabled=false;out.textContent='同じ締め票を再保存'
+     el('p','保存されたかは自動判定できません。ファイル名と合計額を確認してください。同じ票の提出は1回だけです。',actions)
+     el('p',ticket.file+' ／ '+fmt(cash),actions,'summary')
+     const done=el('button','保存先を確認済み・終了',actions)
+     done.onclick=()=>{
+      if(confirm(date+' '+room+' '+fmt(cash)+'（票ID末尾 '+id.slice(-8)+'）を保存先で確認しましたか？ 閉じると再保存はできません。')){
+       changed=false;box.close()
+      }
+     }
+    }
+    const url=URL.createObjectURL(new Blob([ticket.body],{type:'application/json'}))
+    const a=el('a','',actions)
+    try{
+     a.download=ticket.file;a.href=url;a.click()
+     msg.textContent=''
+    }finally{
+     a.remove();setTimeout(()=>URL.revokeObjectURL(url),120000)
+    }
+   }catch(e){msg.textContent=ticket?'保存を開始できませんでした。同じ締め票を再保存してください。':e.message;msg.scrollIntoView()}
   }
  },'main')
  box.append(summary,actions);box.scrollTop=0
